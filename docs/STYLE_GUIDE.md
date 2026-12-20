@@ -145,6 +145,7 @@ Use `SlidingTabs` from `components/ui/SlidingTabs.tsx` for switchers, filters, a
 - Keep overdue, paid, upcoming, and expected-income states consistent wherever shown.
 - Alerts should state what happened and the next useful action.
 - Loading, empty, error, success, and destructive states must use shared patterns.
+- Payments may offer a guided overdue review queue. Show per-item progress, preserve the original due date, ask for the actual paid date for each item, and let the user skip unpaid items. Do not replace this with a bulk paid action that guesses dates or balance behavior.
 
 ## Motion and touch
 

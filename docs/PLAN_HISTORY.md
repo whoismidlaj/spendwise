@@ -238,6 +238,13 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Saved preferences and card priorities in financial backup/restore, with defaults for older backups. Added the behavior to the product handoff, style guide, and migration notes.
 - Validation: Prisma client generation and TypeScript passed; `git diff --check` passed. No financial payment records are changed by this feature.
 
+## 2026-12-20 — Guided overdue payment review
+
+- Added a “Review all” action to the Payments overdue group. It opens the existing payment form as a sequential review queue with progress, “Save & next”, and “Not paid yet” actions.
+- Each overdue item still requires its own actual paid date and account choice, with the existing option to avoid deducting from an already reconciled account. Skipping leaves the item unchanged; closing the review preserves all unreviewed items.
+- Updated the handoff, product plan, and style guide to preserve per-item accounting and avoid unsafe inferred bulk payments.
+- Validation: TypeScript and `git diff --check` passed. No test suite was run.
+
 ## 2026-12-20 — Optional everyday expense tracker
 
 - Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.

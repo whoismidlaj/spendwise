@@ -405,7 +405,7 @@ The app has useful finance screens, but the end-to-end experience is not yet a c
 ### Remaining friction
 
 - The Home debt summary is intentionally concise; full schedules and lender-level detail remain in Accounts → Loans & debt.
-- Payments rows still require opening a sheet for each individual payment; safe bulk actions are not available.
+- Payments still records each obligation individually because due date, actual paid date, and balance handling can differ. “Review all” now guides the user through overdue items in sequence, with an explicit skip action; it does not mark a batch paid or infer payment dates.
 - Multiple past paydays still require one review at a time.
 - Forecast math has automated coverage for required/optional dues, past paydays, buffers, and savings contribution caps; it still needs a visual review with the user's actual account setup and dates.
 

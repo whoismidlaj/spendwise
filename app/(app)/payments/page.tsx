@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Undo2 } from 'lucide-react'
+import { ArrowRight, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, Undo2 } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, InlineError, Input, LoadingState, PageContainer, RecordList, Select, Sheet, SlidingTabs, SummaryCard } from '@/components/ui'
 import { formatCurrency } from '@/lib/currency'
 import type { Obligation } from '@/lib/obligations'
@@ -45,6 +45,8 @@ export default function PaymentsPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [paying, setPaying] = useState<Row | null>(null)
+  const [reviewQueue, setReviewQueue] = useState<Row[] | null>(null)
+  const [reviewIndex, setReviewIndex] = useState(0)
   const [undoing, setUndoing] = useState<Row | null>(null)
   const [accountId, setAccountId] = useState('')
   const [paidDate, setPaidDate] = useState(today())
@@ -73,6 +75,41 @@ export default function PaymentsPage() {
     try { await action(); done(); await load() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update payment') } finally { setSaving(false) }
   }
 
+  function openPayment(item: Row) {
+    setReviewQueue(null)
+    setPaying(item)
+    setAccountId('')
+    setPaidDate(today())
+    setBalanceAlreadyUpdated(false)
+  }
+
+  function startOverdueReview(overdueItems: Row[]) {
+    if (!overdueItems.length) return
+    setReviewQueue(overdueItems)
+    setReviewIndex(0)
+    setPaying(overdueItems[0])
+    setAccountId('')
+    setPaidDate(today())
+    setBalanceAlreadyUpdated(false)
+    setError('')
+  }
+
+  function advanceReview() {
+    if (!reviewQueue) return
+    const nextIndex = reviewIndex + 1
+    if (nextIndex >= reviewQueue.length) {
+      setReviewQueue(null)
+      setPaying(null)
+      return
+    }
+    setReviewIndex(nextIndex)
+    setPaying(reviewQueue[nextIndex])
+    setAccountId('')
+    setPaidDate(today())
+    setBalanceAlreadyUpdated(false)
+    setError('')
+  }
+
   const items = data?.items ?? []
   const filters: Array<{ id: Filter; label: string; detail: string }> = [
     { id: 'ALL', label: 'All', detail: String(items.length) },
@@ -98,19 +135,21 @@ export default function PaymentsPage() {
     {loading && !data ? <LoadingState label="Loading payments…" /> : items.length === 0 ? <EmptyState icon={<CalendarClock />} title="No payments this month" description="Recurring payments, loans, and card bills added in Accounts appear here." /> : <>
       <SlidingTabs label="Payment filters" active={filter} onChange={id => setFilter(id as Filter)} shape="pill" items={filters.map(({ id, label, detail }) => ({ id, label, detail }))} />
       {groups.map(group => <section key={group.title} aria-label={group.title} className="space-y-2">
-      <h2 className="px-1 text-sm font-semibold text-gray-500">{group.title} · {group.rows.length}</h2>
+      <div className="flex items-center justify-between gap-3 px-1"><h2 className="text-sm font-semibold text-gray-500">{group.title} · {group.rows.length}</h2>{group.title === 'Overdue' && <Button size="sm" variant="outline" className="gap-1.5" onClick={() => startOverdueReview(group.rows)}><ListChecks size={14} aria-hidden />Review all</Button>}</div>
       <RecordList label={group.title}>{group.rows.map(item => <li key={item.key} className={`flex items-center gap-3 px-3.5 py-3.5 ${item.status === 'PAID' ? 'opacity-70' : ''}`}>
         <div className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl ${item.status === 'OVERDUE' ? 'bg-danger/10 text-danger' : item.status === 'PAID' ? 'bg-success/10 text-success' : 'bg-primary/10 text-primary'}`}>{item.status === 'PAID' ? <CheckCircle2 size={15} aria-hidden /> : <CalendarClock size={15} aria-hidden />}<span className="text-[9px] font-bold">{new Date(item.dueDate).getDate()}</span></div>
         <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><p className="truncate text-sm font-semibold">{item.name}</p>{item.installmentNumber && <Badge className="text-[10px]">#{item.installmentNumber}</Badge>}</div>
           <p className="mt-0.5 truncate text-[11px] text-gray-500">{dayLabel(item.dueDate)} · {item.isRequired ? 'Required' : 'Optional'} · {sourceLabel[item.sourceType]}{item.status === 'PAID' && item.paidAt ? ` · paid ${dayLabel(item.paidAt)}` : ''}{item.interest !== undefined && item.principal !== undefined ? ` · ${formatCurrency(item.principal)} principal, ${formatCurrency(item.interest)} interest` : ''}</p></div>
         <div className="shrink-0 text-right"><p className="text-sm font-bold tabular-nums">{formatCurrency(item.amount)}</p>
-          {item.actions.includes('pay') && <Button size="sm" className="mt-1 gap-1" onClick={() => { setPaying(item); setAccountId(''); setPaidDate(today()); setBalanceAlreadyUpdated(false) }} aria-label={`Record payment for ${item.name}`}><CheckCircle2 size={13} aria-hidden /> Record payment</Button>}
+          {item.actions.includes('pay') && <Button size="sm" className="mt-1 gap-1" onClick={() => openPayment(item)} aria-label={`Record payment for ${item.name}`}><CheckCircle2 size={13} aria-hidden /> Record payment</Button>}
           {item.actions.includes('unpay') && <Button size="sm" variant="outline" className="mt-1 gap-1" onClick={() => setUndoing(item)} aria-label={`Mark ${item.name} unpaid`}><Undo2 size={13} aria-hidden /> Undo</Button>}</div>
       </li>)}</RecordList></section>)}
       {visibleItems.length === 0 && <EmptyState title={`No ${filter === 'UPCOMING' ? 'upcoming' : filter.toLowerCase()} payments`} description="Try another filter or add a payment source under Accounts." />}
     </>}
 
-    <Sheet open={Boolean(paying)} onClose={() => setPaying(null)} title={paying?.status === 'OVERDUE' ? 'Record missed payment' : 'Record payment'}>{paying && <form className="space-y-4 pb-4" onSubmit={event => { event.preventDefault(); run(() => payRequest(paying, accountId, paidDate, balanceAlreadyUpdated), () => setPaying(null)) }}><div className="rounded-xl bg-surface-offset p-3"><p className="font-semibold">{paying.name}</p><p className="mt-1 text-sm text-gray-500">Originally due {dayLabel(paying.dueDate)} · {formatCurrency(paying.amount)}</p>{paying.status === 'OVERDUE' && <p className="mt-2 text-xs text-gray-600">Recording it now keeps the original due date and saves the date you actually paid.</p>}</div><Input label={paying.status === 'OVERDUE' ? 'When did you pay?' : 'Payment date'} type="date" value={paidDate} max={today()} onChange={event => setPaidDate(event.target.value)} required />{!balanceAlreadyUpdated && <Select label="Paid from account" value={accountId} onChange={event => setAccountId(event.target.value)} required><option value="">Select account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</Select>}<label className="flex min-h-11 items-start gap-3 rounded-xl border border-border bg-surface-card p-3 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={balanceAlreadyUpdated} onChange={event => { setBalanceAlreadyUpdated(event.target.checked); if (event.target.checked) setAccountId('') }} /><span><span className="block font-medium">I already updated my account balance</span><span className="mt-0.5 block text-xs text-gray-500">Save the payment without subtracting it again.</span></span></label>{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button type="submit" loading={saving} disabled={!balanceAlreadyUpdated && !accountId}>Save payment</Button></form>}</Sheet>
+    <Sheet open={Boolean(paying)} onClose={() => { setPaying(null); setReviewQueue(null) }} title={reviewQueue ? `Review overdue · ${reviewIndex + 1} of ${reviewQueue.length}` : paying?.status === 'OVERDUE' ? 'Record missed payment' : 'Record payment'}>{paying && <form className="space-y-4 pb-4" onSubmit={event => { event.preventDefault(); run(() => payRequest(paying, accountId, paidDate, balanceAlreadyUpdated), () => reviewQueue ? advanceReview() : setPaying(null)) }}>
+      {reviewQueue && <div className="h-1.5 overflow-hidden rounded-full bg-surface-offset" role="progressbar" aria-label="Overdue review progress" aria-valuemin={0} aria-valuemax={reviewQueue.length} aria-valuenow={reviewIndex + 1}><div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${((reviewIndex + 1) / reviewQueue.length) * 100}%` }} /></div>}
+      <div className="rounded-xl bg-surface-offset p-3"><p className="font-semibold">{paying.name}</p><p className="mt-1 text-sm text-gray-500">Originally due {dayLabel(paying.dueDate)} · {formatCurrency(paying.amount)}</p>{paying.status === 'OVERDUE' && <p className="mt-2 text-xs text-gray-600">Recording it now keeps the original due date and saves the date you actually paid.</p>}</div><Input label={paying.status === 'OVERDUE' ? 'When did you pay?' : 'Payment date'} type="date" value={paidDate} max={today()} onChange={event => setPaidDate(event.target.value)} required />{!balanceAlreadyUpdated && <Select label="Paid from account" value={accountId} onChange={event => setAccountId(event.target.value)} required><option value="">Select account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</Select>}<label className="flex min-h-11 items-start gap-3 rounded-xl border border-border bg-surface-card p-3 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={balanceAlreadyUpdated} onChange={event => { setBalanceAlreadyUpdated(event.target.checked); if (event.target.checked) setAccountId('') }} /><span><span className="block font-medium">I already updated my account balance</span><span className="mt-0.5 block text-xs text-gray-500">Save the payment without subtracting it again.</span></span></label>{error && <p role="alert" className="text-sm text-danger">{error}</p>}<div className="flex flex-col gap-2 min-[380px]:flex-row"><Button type="submit" loading={saving} disabled={!balanceAlreadyUpdated && !accountId} className="flex-1">{reviewQueue ? 'Save & next' : 'Save payment'}{reviewQueue && <ArrowRight size={15} aria-hidden />}</Button>{reviewQueue && <Button type="button" variant="outline" disabled={saving} onClick={advanceReview}>Not paid yet</Button>}</div></form>}</Sheet>
     <Sheet open={Boolean(undoing)} onClose={() => setUndoing(null)} title="Mark payment as unpaid">{undoing && <div className="space-y-4 pb-4"><p className="text-sm text-gray-600">This removes the payment record for {undoing.name} and restores the amount owed.{undoing.paymentAccountId ? ` It also returns ${formatCurrency(undoing.amount)} to the account balance.` : ' Your account balance will not change.'}</p>{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button loading={saving} onClick={() => run(() => undoRequest(undoing), () => setUndoing(null))}>Mark unpaid</Button></div>}</Sheet>
   </PageContainer>
 }
