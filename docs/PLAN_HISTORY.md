@@ -190,3 +190,8 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 
 - A locally running development server logged repeated browser exceptions reading `correspondingUseElement` and `nodeType` while sign-in and dashboard HTTP requests still completed. These property names occur in React's event-target handling, and the same Firefox error is documented for Bitwarden's injected inline autofill elements. This points to a browser extension interaction; the user's browser and extension state have not yet been confirmed.
 - No app-wide event interception was added because it could disrupt legitimate controls. Reproduce in a clean browser profile or with the password manager's inline autofill menu disabled before changing application behavior.
+
+## 2026-12-20 — Dokploy build lockfile repair
+
+- The Docker build failed at `pnpm install --frozen-lockfile` because `pnpm-lock.yaml` still listed dependency specs from before the package updates. Regenerated it with pnpm 9, matching the Dockerfile.
+- Verification: pnpm 9 frozen lockfile installation passed, and a complete local container image build passed through Prisma generation, the production Next.js compile, TypeScript, and runtime image assembly.
