@@ -53,6 +53,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const invalidSchedule = scheduleError(parsed.data.installmentSchedule)
     if (invalidSchedule) return NextResponse.json({ error: invalidSchedule }, { status: 400 })
     const updateData: any = { ...parsed.data }
+    if (existing.direction === 'LENT') {
+      if (parsed.data.remaining !== undefined) return NextResponse.json({ error: 'Record a repayment or edit the total owed to update the remaining amount' }, { status: 400 })
+      if (parsed.data.amount !== undefined) {
+        const payments = await prisma.debtPayment.findMany({ where: { debtId: id }, select: { principalAmount: true, amount: true } })
+        const receivedCents = payments.reduce((sum, payment) => sum + Math.round(Number(payment.principalAmount ?? payment.amount) * 100), 0)
+        const totalCents = Math.round(parsed.data.amount * 100)
+        if (totalCents < receivedCents) return NextResponse.json({ error: 'Total owed cannot be less than repayments already recorded' }, { status: 400 })
+        updateData.remaining = (totalCents - receivedCents) / 100
+        updateData.isActive = totalCents > receivedCents
+      }
+    }
     if (parsed.data.installmentSchedule) {
       // Paid installments keep their stored numbers, so a schedule edit must not renumber rows.
       const paidNumbers = await prisma.debtPayment.count({ where: { debtId: id, installmentNumber: { not: null } } })
@@ -88,6 +99,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     where: { id, userId: session.user.id },
   })
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+  if (existing.direction === 'LENT' && await prisma.debtPayment.count({ where: { debtId: id } })) {
+    return NextResponse.json({ error: 'Undo recorded repayments before deleting this record' }, { status: 409 })
+  }
 
   await prisma.debt.delete({
     where: { id },

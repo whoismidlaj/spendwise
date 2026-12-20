@@ -148,6 +148,58 @@ test.describe('end-to-end money flows', () => {
     await page.getByRole('button', { name: 'Mark unpaid', exact: true }).click()
     await expect(page.getByText('0 of 3 paid')).toBeVisible()
   })
+
+  test('money owed can be edited, partially received, completed and reopened', async ({ page }) => {
+    await login(page)
+    await page.goto('/income')
+    const owed = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Money owed to me' }) })
+    await owed.getByRole('button', { name: 'Add' }).click()
+    const form = page.getByRole('dialog', { name: 'Add money owed to me' })
+    await form.getByLabel('Person or reason').fill('E2E Alice')
+    await form.getByLabel('Total amount owed').fill('1000')
+    await form.getByRole('button', { name: 'Add money owed' }).click()
+    await expect(owed.getByText('E2E Alice')).toBeVisible()
+
+    await owed.getByRole('button', { name: 'Edit E2E Alice' }).click()
+    const edit = page.getByRole('dialog', { name: 'Edit money owed to me' })
+    await edit.getByLabel('Total amount owed').fill('1500')
+    await edit.getByRole('button', { name: 'Save changes' }).click()
+    await expect(owed.getByText('₹1,500.00')).toBeVisible()
+
+    await owed.getByRole('button', { name: 'Record received' }).click()
+    const receive = page.getByRole('dialog', { name: 'Record money received' })
+    await receive.getByLabel('Amount received').fill('500')
+    await receive.getByRole('button', { name: 'Record received' }).click()
+    await expect(owed.getByText('₹1,000.00')).toBeVisible()
+    const deleteWithHistory = await page.evaluate(async () => {
+      const debts = await (await fetch('/api/debts')).json()
+      return (await fetch(`/api/debts/${debts.find((item: { name: string }) => item.name === 'E2E Alice').id}`, { method: 'DELETE' })).status
+    })
+    expect(deleteWithHistory).toBe(409)
+
+    await owed.getByRole('button', { name: 'Edit E2E Alice' }).click()
+    await edit.getByLabel('Total amount owed').fill('400')
+    await edit.getByRole('button', { name: 'Save changes' }).click()
+    await expect(edit.getByText('Total owed cannot be less than repayments already recorded')).toBeVisible()
+    await edit.getByRole('button', { name: 'Close' }).click()
+
+    await owed.getByRole('button', { name: 'Record received' }).click()
+    await receive.getByRole('button', { name: 'Record received' }).click()
+    await owed.getByRole('tab', { name: 'Received' }).click()
+    await expect(owed.getByText('E2E Alice')).toBeVisible()
+    await owed.getByRole('button', { name: 'History (2)' }).click()
+    await page.getByRole('dialog', { name: 'E2E Alice · repayment history' }).getByRole('button', { name: 'Undo receipt of ₹1,000.00' }).click()
+    await page.getByRole('dialog', { name: 'Undo received money?' }).getByRole('button', { name: 'Undo receipt' }).click()
+    await owed.getByRole('tab', { name: 'Owed' }).click()
+    await expect(owed.getByText('₹1,000.00')).toBeVisible()
+    await owed.getByRole('button', { name: 'History (1)' }).click()
+    await page.getByRole('dialog', { name: 'E2E Alice · repayment history' }).getByRole('button', { name: 'Undo receipt of ₹500.00' }).click()
+    await page.getByRole('dialog', { name: 'Undo received money?' }).getByRole('button', { name: 'Undo receipt' }).click()
+    await expect(owed.getByText('₹1,500.00')).toBeVisible()
+    await owed.getByRole('button', { name: 'Delete E2E Alice' }).click()
+    await page.getByRole('dialog', { name: 'Delete money owed?' }).getByRole('button', { name: 'Delete' }).click()
+    await expect(owed.getByText('E2E Alice')).toHaveCount(0)
+  })
 })
 
 test.describe('backup and restore', () => {

@@ -200,3 +200,9 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 
 - The user's PWA screenshot showed roughly a full safe-area inset plus an extra 12px below the pill dock. The standalone phone rule now places the dock within that safe-area band, closer to the home indicator, and reduces the matching content scroll padding.
 - The floating pill width and shape are unchanged. Chromium accepts the CSS math expressions; the final position still needs confirmation on the user's installed iPhone PWA because local browser emulation does not expose the physical safe-area inset.
+
+## 2026-12-20 — Money owed editing and repayment recovery
+
+- Income's “Money owed to me” section now has add/edit forms, active and fully received tabs, dated partial receipts, repayment history, undo, and deletion after repayments are undone. The section lives in `components/income/MoneyOwedPanel.tsx`.
+- Editing the original total recalculates the remaining amount while preserving recorded repayments. The API rejects totals below the amount already received and rejects deletion while repayment history exists, protecting linked account balances and history.
+- Focused browser flows passed on 320px phone and desktop widths: add, edit, partial and complete receipt, invalid edit rejection, completed-record access, undo, and delete. The Income screen's light/dark accessibility and overflow checks passed on phone and desktop (4/4). TypeScript and whitespace checks passed.

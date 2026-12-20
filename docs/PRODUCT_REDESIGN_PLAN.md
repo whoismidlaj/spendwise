@@ -357,6 +357,7 @@ This section records what is actually present in the repository as of the latest
 - Home combines overdue payments, a projected buffer shortfall, payments due within seven days, and past income awaiting confirmation into one ordered “Needs your attention” list. Each payment link opens the matching Payments filter.
 - Home shows a first-use setup guide until a starting account and supported monthly income source are configured; recurring payments and savings goals are presented as optional additions.
 - Past income confirmation opens one review sheet for actual amount, date, and destination account, with an option not to credit the balance twice. Skipping a payday remains a separate action.
+- “Money owed to me” records can be added, edited, partially received with an actual receipt date, reviewed after completion, and reopened by undoing receipts. Editing the original total preserves recorded repayments; records with repayment history require undo before deletion.
 - The Payments filter says “Upcoming” for all unpaid occurrences in the selected month; Home reserves “due soon” for payments within seven days.
 - The app shell has iOS safe-area handling, installed-PWA metadata, a floating rounded navigation dock, and a portal-based drawer.
 - `SlidingTabs` provides the moving active background for switchers and filters. The bottom dock uses the same `SlidingIndicator` motion primitive while retaining its navigation layout.
