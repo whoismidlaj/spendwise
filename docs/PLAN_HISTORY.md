@@ -264,6 +264,12 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Reused the existing `display-mode: standalone` CSS detection; no user-agent detection or browser-wide link behavior changes were added.
 - Validation: `git diff --check` passed. The behavior needs confirmation on the installed iPhone PWA; no iOS simulator/device is available in this workspace.
 
+## 2026-12-20 — Standalone PWA text selection
+
+- Disabled selection of static page content in standalone mode to avoid Safari text-selection handles and callouts while using the installed app.
+- Kept selection enabled inside input, textarea, and editable text controls for normal editing and paste. Browser tabs retain normal text selection.
+- Validation: `git diff --check` passed. Physical iPhone confirmation remains needed.
+
 ## 2026-12-20 — Optional everyday expense tracker
 
 - Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.

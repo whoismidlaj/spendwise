@@ -70,6 +70,7 @@ Expenses is a supporting screen, not a fifth bottom tab. Link it from the Home a
 - Respect iOS safe-area insets and keep primary actions above the home indicator.
 - Keep the installed app at a stable 1:1 viewport scale and avoid browser-only focus rings on touch; retain keyboard-visible focus for accessibility.
 - Suppress Safari's long-press link preview inside the installed standalone PWA while preserving normal browser-tab behavior.
+- Disable selection of static interface text in standalone mode while keeping editable fields selectable; browser-tab text selection remains normal.
 - Minimum touch target: 44px. Avoid icon-only actions unless the icon has a visible tooltip/accessibility label.
 - Use full-screen pages for reading and comparing; use bottom sheets for short create/edit/confirm tasks.
 - Preserve section and filter state in the URL so refresh and browser back work predictably.

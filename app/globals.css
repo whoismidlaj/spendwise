@@ -178,6 +178,14 @@
      behave like an app when a user long-presses an in-app navigation link. */
   a { -webkit-touch-callout: none; }
 
+  /* Treat the installed interface as app chrome, while retaining normal text
+     selection inside editable controls. */
+  body, body * { -webkit-user-select: none; user-select: none; }
+  input, textarea, [contenteditable="true"], [contenteditable=""], [role="textbox"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   .mobile-bottom-nav {
     height: 68px;
     padding-bottom: 0;

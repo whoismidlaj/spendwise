@@ -120,6 +120,7 @@ Use `SlidingTabs` from `components/ui/SlidingTabs.tsx` for switchers, filters, a
 - Keep the app viewport at scale 1 to avoid accidental mobile zoom; keep inputs, selects, and textareas at 16px or larger so focusing a field does not trigger iOS auto-zoom.
 - Remove browser focus decoration from touch taps. Keep one clear semantic focus indicator for keyboard navigation; do not globally erase `:focus-visible`.
 - In installed standalone mode only, disable iOS Safari's long-press link preview on in-app anchors. Keep the preview available in ordinary browser tabs.
+- In installed standalone mode, prevent selecting static interface text and content. Preserve text selection in inputs, textareas, and editable text controls so editing and paste continue to work. Keep normal browser-tab selection unchanged.
 - On standalone phones, place the dock within the bottom safe-area band with `max(8px, safe-area-inset-bottom - 12px)`. Match scroll padding to this offset so the last action can clear the pill.
 - Drawer and sheets mount above the shell and animate in/out consistently.
 
