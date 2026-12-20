@@ -118,9 +118,9 @@ Use `SlidingTabs` from `components/ui/SlidingTabs.tsx` for switchers, filters, a
 ## Ask Spendwise chat
 
 - The chat route hides the bottom dock so it never covers a message or composer. Keep the global top bar and its chat shortcut available from other routes.
-- Keep the composer pinned to the bottom of the app viewport, above the iOS safe area and keyboard. The message list owns vertical scrolling; the composer must not scroll away with it.
+- Keep the composer fixed to the bottom of a viewport-sized chat shell, above the iOS safe area and keyboard. The message list owns vertical scrolling; the composer must not scroll away with it. Measure its rendered height so the last message can scroll clear of the composer.
 - Use a rounded, full-width mobile composer surface with a 16px or larger text field. Enter sends; Shift+Enter inserts a line break. Leave enough list padding for the final message to clear the composer.
-- Recent chats and new chat actions belong in the chat header. Conversation history is per-user and deletable; keep message rendering readable in both themes and format common provider Markdown (bold text and bullets) as text, never injected HTML.
+- Recent chats and new chat actions belong in the chat header. Show history in a native-style sheet with clear titles, recency, active-chat state, and individual deletion. Conversation history is per-user and deletable; format common provider Markdown (headings, bold, italics, and bullets) as text, never injected HTML.
 - Keep provider setup and the saved-plan context note visible without competing with the conversation. Honor reduced motion for message scrolling and transitions.
 
 ## Everyday expenses

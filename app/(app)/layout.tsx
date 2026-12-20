@@ -24,10 +24,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const title = pageTitles[pathname] ?? 'Spendwise'
   const activeTab = tabs.findIndex(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
   return (
-    <div className="app-shell flex min-w-0 flex-col overflow-x-hidden">
+    <div className={cn('app-shell flex min-w-0 flex-col overflow-x-hidden', pathname === '/ask' && 'ask-shell')}>
       <TopBar title={title} />
       <div className="top-bar-spacer shrink-0" aria-hidden="true" />
-      <main key={pathname} className={cn("native-scroll native-route min-w-0 flex-1 overflow-x-hidden overflow-y-auto", pathname === '/ask' ? 'ask-route' : 'safe-bottom')}>
+      <main key={pathname} className={cn("native-scroll native-route min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto", pathname === '/ask' ? 'ask-route overflow-y-hidden' : 'safe-bottom')}>
         <CurrencyGate>{children}</CurrencyGate>
       </main>
       {pathname !== '/ask' && <nav aria-label="Main" className="mobile-bottom-nav fixed left-0 right-0 z-50 print:hidden">

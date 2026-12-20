@@ -336,6 +336,23 @@ test.describe('Ask Spendwise setup', () => {
     await expect(page.getByLabel('Model')).toHaveValue('gpt-6.2-sol')
     await expect(page.getByLabel('OpenAI API key')).toBeVisible()
   })
+
+  test('chat composer stays at the viewport bottom and recent chats use a sheet', async ({ page }) => {
+    await login(page)
+    await page.route('**/api/ai/settings', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ configured: true }) }))
+    await page.goto('/ask')
+    const composer = page.getByRole('textbox', { name: 'Ask a question about your plan' })
+    await expect(composer).toBeVisible()
+    const position = await composer.locator('xpath=ancestor::form').evaluate(element => {
+      const rect = element.getBoundingClientRect()
+      return { position: getComputedStyle(element).position, bottomGap: window.innerHeight - rect.bottom }
+    })
+    expect(position.position).toBe('fixed')
+    expect(position.bottomGap).toBeLessThanOrEqual(12)
+    await page.getByRole('button', { name: 'Recent chats' }).click()
+    await expect(page.getByRole('dialog', { name: 'Recent chats' })).toBeVisible()
+    await expect(page.getByText('No saved chats yet')).toBeVisible()
+  })
 })
 
 test.describe('accessibility and responsive layout', () => {

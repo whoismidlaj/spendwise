@@ -215,6 +215,12 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Updated the agent handoff, migration notes, product plan, and UI style guide so future agents preserve the chat behavior and layout.
 - Verification: Prisma client generation and local migration deployment succeeded; TypeScript, whitespace checks, and focused Ask Spendwise phone/desktop browser checks passed. Physical iPhone keyboard and safe-area behavior still needs confirmation in the installed PWA.
 
+## 2026-12-20 — Ask Spendwise pinned composer and chat history sheet
+
+- Bounded the Ask screen to the app viewport and made the message list its only scrolling region. The composer now stays fixed at the bottom with minimal bottom spacing and adds scroll clearance based on its live height, including multiline input.
+- Replaced the floating recent-chat popover with a mobile sheet showing saved conversation titles, recency, current-chat state, and per-chat deletion. Common answer Markdown headings, bold, italics, and bullet lists now render as readable text.
+- Verification: TypeScript and whitespace checks passed. Phone and desktop browser checks confirmed the composer stays within 12px of the viewport bottom and the history sheet opens (2/2). Installed iPhone keyboard behavior still needs device confirmation.
+
 ## 2026-12-20 — Optional everyday expense tracker
 
 - Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.
