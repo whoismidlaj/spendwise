@@ -258,6 +258,12 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Updated the product and style guides with the mobile interaction contract.
 - Validation: TypeScript and `git diff --check` passed. No test suite was run.
 
+## 2026-12-20 — Standalone PWA link callouts
+
+- Disabled iOS Safari's long-press link preview for in-app anchors only while the app is running in standalone home-screen mode. Regular browser tabs retain Safari's link preview and actions.
+- Reused the existing `display-mode: standalone` CSS detection; no user-agent detection or browser-wide link behavior changes were added.
+- Validation: `git diff --check` passed. The behavior needs confirmation on the installed iPhone PWA; no iOS simulator/device is available in this workspace.
+
 ## 2026-12-20 — Optional everyday expense tracker
 
 - Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.
