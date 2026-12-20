@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Plus } from 'lucide-react'
 import { Card } from '@/components/ui'
 import { DashboardHero } from '@/components/dashboard/DashboardHero'
 import { DashboardNextSteps, type NextStep } from '@/components/dashboard/DashboardNextSteps'
@@ -66,7 +66,7 @@ export default function DashboardPage() {
   const month = loadedPeriod === 'month' ? new Date().toLocaleDateString('en-IN', { month: 'long' }) : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toLocaleDateString('en-IN', { month: 'long' })
 
   return <main className="mx-auto max-w-5xl space-y-6 px-4 py-5 pb-8 sm:px-6 sm:py-8">
-    <header className="flex items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">Spendwise overview</p><h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Your money, in focus.</h2><p className="mt-1 text-sm text-gray-500">{month} plan · keep the important things covered.</p></div><Link href="/payments" className="native-press hidden min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface-card px-3 text-xs font-semibold text-gray-900 shadow-sm transition hover:bg-surface-offset sm:inline-flex">Payments <ArrowRight size={14}/></Link></header>
+    <header className="flex items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">Spendwise overview</p><h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Your money, in focus.</h2><p className="mt-1 text-sm text-gray-500">{month} plan · keep the important things covered.</p></div><div className="flex shrink-0 gap-2"><Link href="/expenses" className="native-press inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface-card px-3 text-xs font-semibold text-gray-900 shadow-sm transition hover:bg-surface-offset"><Plus size={14} aria-hidden /><span className="hidden min-[380px]:inline">Expense</span><span className="min-[380px]:hidden">Add</span></Link><Link href="/payments" className="native-press hidden min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface-card px-3 text-xs font-semibold text-gray-900 shadow-sm transition hover:bg-surface-offset sm:inline-flex">Payments <ArrowRight size={14}/></Link></div></header>
 
     {error && <Card className="p-4 text-danger">{error}</Card>}
     <DashboardHero period={period} updating={loading} onPeriodChange={setPeriod} summary={summary} required={required} overdueCount={overdue.length} paymentCount={payments.length} />
@@ -79,6 +79,6 @@ export default function DashboardPage() {
       <DashboardUpcoming items={items} />
       <DashboardQuickAccess />
     </section>
-    <p className="px-1 text-center text-[11px] text-gray-500">Everyday spending can be logged individually or reflected by adjusting your balances.</p>
+    <p className="px-1 text-center text-[11px] text-gray-500">Log everyday spending when it suits you, or keep your plan current by adjusting account balances.</p>
   </main>
 }

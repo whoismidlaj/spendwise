@@ -214,3 +214,10 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Formatted common answer Markdown (bold text and bullets) safely in the chat bubbles.
 - Updated the agent handoff, migration notes, product plan, and UI style guide so future agents preserve the chat behavior and layout.
 - Verification: Prisma client generation and local migration deployment succeeded; TypeScript, whitespace checks, and focused Ask Spendwise phone/desktop browser checks passed. Physical iPhone keyboard and safe-area behavior still needs confirmation in the installed PWA.
+
+## 2026-12-20 — Optional everyday expense tracker
+
+- Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.
+- Users can link an expense to an active account to reduce its balance, leave account balances untouched, or mark the purchase as already reflected in the balance. Editing and deleting reverse linked account changes atomically.
+- Added category persistence to the transaction ledger and financial backup/restore. The existing account reconciliation flow remains available for days when itemized logging is skipped.
+- Verification: local migration applied and Prisma client generated. TypeScript and focused phone/desktop UI and account-balance flow checks are next.

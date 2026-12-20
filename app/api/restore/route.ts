@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
           payments: { create: item.payments.map(row => ({ id: row.id, dueDate: new Date(row.dueDate), amount: row.amount, paidAt: when(row.paidAt) ?? null, accountId: row.accountId, transactionId: row.transactionId, createdAt: when(row.createdAt) })) },
         } })
       }
-      for (const item of backup.paymentLedger) await tx.transaction.create({ data: { id: item.id, userId, accountId: item.accountId, toAccountId: item.toAccountId, creditCardId: item.creditCardId, managedPayment: item.managedPayment, type: item.type, amount: item.amount, name: item.name, description: item.description, date: new Date(item.date), createdAt: when(item.createdAt) } })
+      for (const item of backup.paymentLedger) await tx.transaction.create({ data: { id: item.id, userId, accountId: item.accountId, toAccountId: item.toAccountId, creditCardId: item.creditCardId, managedPayment: item.managedPayment, category: item.category, type: item.type, amount: item.amount, name: item.name, description: item.description, date: new Date(item.date), createdAt: when(item.createdAt) } })
       for (const item of backup.cardPayments) await tx.cardPayment.create({ data: { id: item.id, creditCardId: item.creditCardId, cardBillId: item.cardBillId, amount: item.amount, paidDate: new Date(item.paidDate), accountId: item.accountId, transactionId: item.transactionId, usedDelta: item.usedDelta, dueDelta: item.dueDelta, minimumDelta: item.minimumDelta, expectedDelta: item.expectedDelta, createdAt: when(item.createdAt) } })
       return { counts: countBackup(backup), remapped }
     }, { timeout: 60000, maxWait: 10000 })

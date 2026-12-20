@@ -123,6 +123,14 @@ Use `SlidingTabs` from `components/ui/SlidingTabs.tsx` for switchers, filters, a
 - Recent chats and new chat actions belong in the chat header. Conversation history is per-user and deletable; keep message rendering readable in both themes and format common provider Markdown (bold text and bullets) as text, never injected HTML.
 - Keep provider setup and the saved-plan context note visible without competing with the conversation. Honor reduced motion for message scrolling and transitions.
 
+## Everyday expenses
+
+- Keep everyday expense logging optional. Home and the drawer link to the Expenses screen; do not add a fifth bottom dock destination.
+- Ask for only the details needed to recognize a purchase: short name, amount, category, and date. Keep account selection compact and explain whether saving will change its balance.
+- Support both recording an account-linked expense and recording one already reflected in the user's balance. Never subtract the same purchase twice.
+- When editing or deleting a linked expense, reverse the old account change and apply the new one in the same database transaction. Preserve category and amount in financial backups.
+- Show month total and a dated list, with edit/delete actions available from each item. Keep the add action visible near the top on mobile.
+
 ## Cards, lists, and status feedback
 
 - Use `Card` for summaries and meaningful grouped content, not every row.
@@ -165,6 +173,7 @@ Use `SlidingTabs` from `components/ui/SlidingTabs.tsx` for switchers, filters, a
 | Settings backup/restore and destructive data actions | `components/settings/DataManagementSections.tsx` | Preview before restore, confirm replacement, and confirm data clearing |
 | Loan form, debt details/payments, and loan summary card | `components/accounts/loans/` | Focused loan sections; `LoansPanel` coordinates data, filters, and sheets |
 | Money owed records and repayment history | `components/income/MoneyOwedPanel.tsx` | Add/edit, active/received tabs, dated receipts, undo, and guarded deletion |
+| Optional everyday expense tracking | `components/expenses/ExpenseTracker.tsx` | Month totals/history, quick add/edit/delete, category and account balance handling |
 | Home upcoming income and payments | `components/dashboard/DashboardUpcoming.tsx` | Show dated upcoming items and actual amounts; overdue actions live in the attention list |
 
 Before adding a duplicate, extend the shared component if the behavior is genuinely reusable. Feature-specific composition belongs under `components/accounts`, `components/income`, or a new feature folder.

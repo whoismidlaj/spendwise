@@ -303,6 +303,7 @@ model Transaction {
   toAccountId  String?
   creditCardId String?
   type         TransactionType
+  category     String?
   amount       Decimal         @db.Decimal(15, 2)
   name         String
   description  String?

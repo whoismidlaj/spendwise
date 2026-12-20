@@ -1,4 +1,4 @@
-import { Banknote, CalendarClock, LayoutDashboard, Settings, WalletCards } from 'lucide-react'
+import { Banknote, CalendarClock, LayoutDashboard, ReceiptText, Settings, WalletCards } from 'lucide-react'
 
 // Single source for bottom navigation and the drawer so names and icons never drift apart.
 export const mainNavigation = [
@@ -8,4 +8,4 @@ export const mainNavigation = [
   { href: '/income', icon: Banknote, label: 'Income' },
 ] as const
 
-export const drawerNavigation = [...mainNavigation, { href: '/settings', icon: Settings, label: 'Settings' }] as const
+export const drawerNavigation = [...mainNavigation, { href: '/expenses', icon: ReceiptText, label: 'Expenses' }, { href: '/settings', icon: Settings, label: 'Settings' }] as const

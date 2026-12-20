@@ -96,6 +96,44 @@ test.describe('primary navigation', () => {
 })
 
 test.describe('end-to-end money flows', () => {
+  test('everyday expense logging updates and restores the selected account balance', async ({ page }) => {
+    await login(page)
+    const result = await page.evaluate(async () => {
+      const accountResponse = await fetch('/api/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'E2E Expense Account', type: 'CASH', balance: 1000 }) })
+      const account = await accountResponse.json()
+      const expenseBody = { name: 'E2E lunch', amount: 100, category: 'FOOD', date: new Date().toISOString().slice(0, 10), accountId: account.id }
+      const created = await fetch('/api/transactions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(expenseBody) })
+      const afterCreate = await (await fetch('/api/accounts')).json()
+      const updated = await fetch(`/api/transactions/${(await created.json()).id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...expenseBody, amount: 150 }) })
+      const afterEdit = await (await fetch('/api/accounts')).json()
+      const transaction = await updated.json()
+      const deleted = await fetch(`/api/transactions/${transaction.id}`, { method: 'DELETE' })
+      const afterDelete = await (await fetch('/api/accounts')).json()
+      await fetch(`/api/accounts/${account.id}`, { method: 'DELETE' })
+      const balance = (items: { id: string; balance: number }[]) => items.find(item => item.id === account.id)?.balance
+      return { accountCreated: accountResponse.status, expenseCreated: created.status, expenseUpdated: updated.status, expenseDeleted: deleted.status, afterCreate: balance(afterCreate), afterEdit: balance(afterEdit), afterDelete: balance(afterDelete) }
+    })
+    expect(result).toEqual({ accountCreated: 201, expenseCreated: 201, expenseUpdated: 200, expenseDeleted: 200, afterCreate: 900, afterEdit: 850, afterDelete: 1000 })
+  })
+
+  test('everyday expenses can be added, edited and deleted from the mobile tracker', async ({ page }) => {
+    await login(page)
+    await page.goto('/expenses')
+    await page.getByRole('button', { name: /^Add/ }).first().click()
+    await page.getByLabel('What was it?').fill('E2E coffee')
+    await page.getByLabel('Amount').fill('125.50')
+    await page.getByLabel('Category').selectOption('FOOD')
+    await page.getByRole('button', { name: 'Save expense' }).click()
+    await expect(page.getByText('E2E coffee')).toBeVisible()
+    await page.getByRole('button', { name: 'Edit E2E coffee' }).click()
+    await page.getByLabel('Amount').fill('130')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText(/−₹130\.00/)).toBeVisible()
+    await page.getByRole('button', { name: 'Delete E2E coffee' }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(page.getByText('E2E coffee')).toHaveCount(0)
+  })
+
   test('recurring payment: add, see it in Payments, mark paid and unpaid', async ({ page }) => {
     await login(page)
     await page.goto('/accounts?section=banks')
@@ -259,7 +297,7 @@ test.describe('Ask Spendwise setup', () => {
 })
 
 test.describe('accessibility and responsive layout', () => {
-  const pages = ['/login', '/register', '/dashboard', '/payments', '/accounts?section=banks', '/accounts?section=cards', '/accounts?section=recurring', '/accounts?section=loans', '/income', '/settings', '/ask', '/settings/ai']
+  const pages = ['/login', '/register', '/dashboard', '/payments', '/accounts?section=banks', '/accounts?section=cards', '/accounts?section=recurring', '/accounts?section=loans', '/income', '/expenses', '/settings', '/ask', '/settings/ai']
 
   for (const url of pages) {
     test(`${url}: no horizontal overflow and no serious accessibility violations`, async ({ page }) => {

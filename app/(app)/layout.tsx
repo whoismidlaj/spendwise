@@ -13,6 +13,7 @@ const pageTitles: Record<string, string> = {
   '/payments': 'Payments',
   '/accounts': 'Accounts',
   '/income': 'Income',
+  '/expenses': 'Expenses',
   '/settings': 'Settings',
   '/settings/ai': 'AI provider',
   '/ask': 'Ask Spendwise',

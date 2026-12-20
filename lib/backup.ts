@@ -56,7 +56,7 @@ const paymentPlan = z.object({
   payments: z.array(planOccurrence).default([]),
 })
 const ledgerEntry = z.object({
-  id, accountId: optId, toAccountId: optId, creditCardId: optId, managedPayment: z.boolean().default(false), type: z.enum(['INCOME', 'EXPENSE', 'TRANSFER']), amount: num,
+  id, accountId: optId, toAccountId: optId, creditCardId: optId, managedPayment: z.boolean().default(false), category: z.string().nullish().transform(value => value ?? null), type: z.enum(['INCOME', 'EXPENSE', 'TRANSFER']), amount: num,
   name: z.string(), description: z.string().nullish().transform(value => value ?? null), date: dateString, createdAt: optDate,
 })
 
