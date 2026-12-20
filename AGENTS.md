@@ -19,7 +19,7 @@ This repository is being redesigned around a mobile-first monthly money cockpit.
 - When the user reports theme/color inconsistency, audit shared color definitions and every affected route/state; do not stop after fixing one screenshot. Verify all main routes in light and dark at mobile and desktop widths, and report exact coverage and blockers.
 - Design finance flows around the user's actual tracking habits: overdue payment entry must preserve the original due date and actual paid date, and must let the user record a payment without adjusting an account balance already reconciled to reality. Keep manual daily expense logging optional.
 - Monthly savings allocations reduce safe-to-spend and must be clearly explained; creating or changing a goal must never transfer money automatically.
-- For AI features, encrypt provider secrets at rest and keep them server-side; never include them in backups or send a key to a provider other than its owner-selected provider. Chat has read-only financial context and is not persisted by default. Require explicit confirmation before any future financial mutation.
+- For AI features, encrypt provider secrets at rest and keep them server-side; never include them in backups or send a key to a provider other than its owner-selected provider. Chat has read-only financial context. Persist conversations only in per-user records with recent history, explicit deletion, and no financial-backup export. Require explicit confirmation before any future financial mutation.
 - Add a dated entry to `docs/PLAN_HISTORY.md` when the product direction or major architecture decision changes.
 
 <!-- BEGIN:nextjs-agent-rules -->

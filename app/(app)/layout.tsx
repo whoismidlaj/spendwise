@@ -26,10 +26,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="app-shell flex min-w-0 flex-col overflow-x-hidden">
       <TopBar title={title} />
       <div className="top-bar-spacer shrink-0" aria-hidden="true" />
-      <main key={pathname} className={cn("native-scroll native-route min-w-0 flex-1 overflow-x-hidden overflow-y-auto", "safe-bottom")}>
+      <main key={pathname} className={cn("native-scroll native-route min-w-0 flex-1 overflow-x-hidden overflow-y-auto", pathname === '/ask' ? 'ask-route' : 'safe-bottom')}>
         <CurrencyGate>{children}</CurrencyGate>
       </main>
-      <nav aria-label="Main" className="mobile-bottom-nav fixed left-0 right-0 z-50 print:hidden">
+      {pathname !== '/ask' && <nav aria-label="Main" className="mobile-bottom-nav fixed left-0 right-0 z-50 print:hidden">
           <div className="mobile-dock relative mx-auto flex h-[68px] max-w-lg items-center overflow-hidden rounded-full border border-border/80 bg-surface-card/90 px-2 shadow-[0_10px_40px_rgba(15,23,42,0.14)] backdrop-blur-2xl">
           {activeTab >= 0 && <SlidingIndicator index={activeTab} count={tabs.length} inset="1rem" className="inset-y-1.5 left-2 rounded-full bg-primary/10 shadow-none" />}
             {tabs.map(({ href, icon: Icon, label }) => {
@@ -50,7 +50,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               )
             })}
           </div>
-      </nav>
+      </nav>}
     </div>
   )
 }

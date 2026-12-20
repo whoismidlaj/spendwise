@@ -206,3 +206,11 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Income's “Money owed to me” section now has add/edit forms, active and fully received tabs, dated partial receipts, repayment history, undo, and deletion after repayments are undone. The section lives in `components/income/MoneyOwedPanel.tsx`.
 - Editing the original total recalculates the remaining amount while preserving recorded repayments. The API rejects totals below the amount already received and rejects deletion while repayment history exists, protecting linked account balances and history.
 - Focused browser flows passed on 320px phone and desktop widths: add, edit, partial and complete receipt, invalid edit rejection, completed-record access, undo, and delete. The Income screen's light/dark accessibility and overflow checks passed on phone and desktop (4/4). TypeScript and whitespace checks passed.
+
+## 2026-12-20 — Ask Spendwise chat experience and history
+
+- Reworked Ask Spendwise into a focused mobile chat layout with a pinned composer, scrolling conversation, safe-area spacing, prompt suggestions, and no bottom dock on the chat route. Added a chat shortcut to the global top bar.
+- Added per-user saved conversations and message history, recent-chat switching, new chat, and conversation deletion. Chat content remains outside financial backup exports. The AI stays read-only and continues to use the configured provider.
+- Formatted common answer Markdown (bold text and bullets) safely in the chat bubbles.
+- Updated the agent handoff, migration notes, product plan, and UI style guide so future agents preserve the chat behavior and layout.
+- Verification: Prisma client generation and local migration deployment succeeded; TypeScript, whitespace checks, and focused Ask Spendwise phone/desktop browser checks passed. Physical iPhone keyboard and safe-area behavior still needs confirmation in the installed PWA.

@@ -23,19 +23,17 @@ export async function POST(req: NextRequest) {
   times.push(Date.now())
   requestTimes.set(userId, times)
 
-  let body: { message?: unknown; history?: unknown }
+  let body: { message?: unknown; conversationId?: unknown }
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Invalid request' }, { status: 400 }) }
   const message = typeof body.message === 'string' ? body.message.trim() : ''
   if (!message || message.length > 1800) return NextResponse.json({ error: 'Write a message under 1,800 characters.' }, { status: 400 })
-  const history = Array.isArray(body.history) ? body.history.slice(-8).flatMap((item): ChatMessage[] => {
-    if (!item || typeof item !== 'object') return []
-    const candidate = item as Record<string, unknown>
-    if ((candidate.role !== 'user' && candidate.role !== 'model') || typeof candidate.text !== 'string' || candidate.text.length > 1800) return []
-    return [{ role: candidate.role, text: candidate.text }]
-  }) : []
-
   const config = await prisma.aiProviderConfig.findUnique({ where: { userId } })
   if (!config) return NextResponse.json({ error: 'Add a Gemini API key in Settings to start your private chat.' }, { status: 409 })
+  const conversationId = typeof body.conversationId === 'string' ? body.conversationId : ''
+  if (!conversationId) return NextResponse.json({ error: 'Start or choose a chat first.' }, { status: 400 })
+  const conversation = await prisma.aiConversation.findFirst({ where: { id: conversationId, userId }, include: { messages: { orderBy: { createdAt: 'desc' }, take: 8 } } })
+  if (!conversation) return NextResponse.json({ error: 'Chat not found. Start a new chat and try again.' }, { status: 404 })
+  const history: ChatMessage[] = conversation.messages.reverse().map(item => ({ role: item.role as ChatMessage['role'], text: item.text }))
 
   let apiKey: string
   try { apiKey = decryptProviderKey(config.encryptedApiKey) } catch {
@@ -125,5 +123,10 @@ export async function POST(req: NextRequest) {
     ? data?.output?.flatMap((item: { type?: string; content?: { type?: string; text?: string }[] }) => item.type === 'message' ? item.content?.filter(part => part.type === 'output_text').map(part => part.text ?? '') ?? [] : []).join('').trim()
     : data?.steps?.flatMap((step: { type?: string; content?: { type?: string; text?: string }[] }) => step.type === 'model_output' ? step.content?.filter(part => part.type === 'text').map(part => part.text ?? '') ?? [] : []).join('').trim()
   if (!text) return NextResponse.json({ error: 'Your provider returned an empty answer. Try asking a more specific question.' }, { status: 502 })
+  await prisma.$transaction([
+    prisma.aiChatMessage.create({ data: { conversationId, role: 'user', text: message } }),
+    prisma.aiChatMessage.create({ data: { conversationId, role: 'model', text } }),
+    prisma.aiConversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }),
+  ])
   return NextResponse.json({ answer: text, asOf: context.asOf, warning: 'Guidance based on the financial data currently saved in Spendwise. It may not include unrecorded daily spending.' })
 }

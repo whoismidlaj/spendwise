@@ -245,7 +245,7 @@ The chat should help the user understand their own data and compare plans:
 - The model may read the supplied snapshot and calculate scenarios, but may not directly change balances, mark payments paid, create debt, or delete data.
 - Any proposed action must be shown as a preview and require explicit user confirmation in the normal app UI.
 - Show “as of” date/time and data completeness warnings when the snapshot contains overdue or unconfirmed items.
-- Provide a way to delete chat history and avoid storing sensitive prompts by default.
+- Keep recent conversations in an account-owned history the user can open and delete; exclude conversations from financial backups.
 - Add rate limits, error states, timeout handling, connection testing, and an API-provider setting.
 
 ### Chat UX
@@ -353,7 +353,7 @@ This section records what is actually present in the repository as of the latest
 - Accounts uses URL-backed sections.
 - Multiple savings goals have a data model, migration, API, and Income screen.
 - Savings goals can set a monthly contribution; Home subtracts the remaining monthly goal allocations from safe-to-spend and exposes the full calculation. Contributions are planning allocations only and are never moved automatically.
-- Ask Spendwise now has a provider setup screen for Google Gemini and OpenAI, encrypted server-side BYOK storage, a short-lived read-only financial snapshot, and a session-only chat screen. The provider key and chat are excluded from financial backups; no action can mutate money records.
+- Ask Spendwise has user-managed Gemini/OpenAI keys encrypted server-side, a read-only financial snapshot, persistent per-user conversations with recent history and deletion, a sticky composer, no bottom dock on the chat route, and a top-bar entry point. Provider keys and conversations are excluded from financial backups; chat cannot mutate money records.
 - Home combines overdue payments, a projected buffer shortfall, payments due within seven days, and past income awaiting confirmation into one ordered “Needs your attention” list. Each payment link opens the matching Payments filter.
 - Home shows a first-use setup guide until a starting account and supported monthly income source are configured; recurring payments and savings goals are presented as optional additions.
 - Past income confirmation opens one review sheet for actual amount, date, and destination account, with an option not to credit the balance twice. Skipping a payday remains a separate action.

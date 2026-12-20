@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useSession, signOut } from 'next-auth/react'
-import { Settings, Moon, Sun, LogOut, Menu, X } from 'lucide-react'
+import { Settings, Moon, Sun, LogOut, Menu, X, MessageCircle } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -63,13 +63,16 @@ export function TopBar({ title }: TopBarProps) {
           <h1 className="truncate text-[17px] font-semibold tracking-tight text-gray-900">{title}</h1>
         </div>
         
-        <button
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="flex h-10 w-10 items-center justify-center rounded-2xl bg-surface-offset text-gray-600 transition-colors hover:bg-primary-light hover:text-primary"
-          aria-label="Toggle theme"
-        >
-          {mounted ? (theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />) : <div className="w-[18px] h-[18px]" />}
-        </button>
+        <div className="flex items-center gap-1">
+          {title !== 'Ask Spendwise' && <Link href="/ask" aria-label="Ask Spendwise" className="flex h-10 w-10 items-center justify-center rounded-2xl text-gray-600 transition-colors hover:bg-primary-light hover:text-primary"><MessageCircle size={19} aria-hidden /></Link>}
+          <button
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-surface-offset text-gray-600 transition-colors hover:bg-primary-light hover:text-primary"
+            aria-label="Toggle theme"
+          >
+            {mounted ? (theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />) : <div className="w-[18px] h-[18px]" />}
+          </button>
+        </div>
       </div>
 
       {mounted && menuMounted && createPortal(<div className={`fixed inset-0 z-[9999] ${menuOpen ? 'drawer-backdrop-in' : 'drawer-backdrop-out'}`}>

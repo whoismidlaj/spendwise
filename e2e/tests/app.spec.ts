@@ -234,6 +234,17 @@ test.describe('Ask Spendwise setup', () => {
     await page.goto('/ask')
     await expect(page.getByRole('heading', { name: 'A clearer money plan' })).toBeVisible()
     await expect(page.getByText('Connect your AI provider')).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Recent chats' })).toBeVisible()
+    const savedChat = await page.evaluate(async () => {
+      const created = await fetch('/api/ai/conversations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Can I save this month?' }) })
+      const chat = await created.json()
+      const list = await (await fetch('/api/ai/conversations')).json()
+      const opened = await (await fetch(`/api/ai/conversations/${chat.id}`)).json()
+      const removed = await fetch(`/api/ai/conversations/${chat.id}`, { method: 'DELETE' })
+      return { created: created.status, listed: list.some((item: { id: string }) => item.id === chat.id), opened: opened.id === chat.id, deleted: removed.status }
+    })
+    expect(savedChat).toEqual({ created: 201, listed: true, opened: true, deleted: 200 })
     const result = await page.evaluate(async () => {
       const response = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Can I save this month?' }) })
       return { status: response.status, body: await response.json() }

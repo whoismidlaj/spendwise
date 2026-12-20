@@ -13,7 +13,7 @@ Seeding is opt-in: it only runs when `SEED_DATABASE=true`.
 
 ## AI provider keys
 
-`AI_KEY_ENCRYPTION_SECRET` should be a stable random secret generated with `openssl rand -hex 32`. The app encrypts saved provider keys at rest with AES-256-GCM. If the variable is unset, `NEXTAUTH_SECRET` is used as a fallback. Keep the configured secret stable: changing it makes previously saved keys unreadable, so affected users must save their key again. Provider keys and chat messages are not included in financial backups; chat history is session-only.
+`AI_KEY_ENCRYPTION_SECRET` should be a stable random secret generated with `openssl rand -hex 32`. The app encrypts saved provider keys at rest with AES-256-GCM. If the variable is unset, `NEXTAUTH_SECRET` is used as a fallback. Keep the configured secret stable: changing it makes previously saved keys unreadable, so affected users must save their key again. Provider keys and chat history are not included in financial backups. AI conversations are saved to each user's account and can be deleted from Recent chats.
 
 ## When a migration fails
 
