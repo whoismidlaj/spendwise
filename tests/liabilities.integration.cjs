@@ -54,10 +54,13 @@ test('variable bills, usage, repayments and lending remain consistent', async t 
     otherUser = await prisma.user.create({ data: { email: `test-other-${Date.now()}@example.invalid`, password: 'unused' } })
     const foreignAccount = await prisma.account.create({ data: { userId: otherUser.id, name: 'Other bank' } })
     let card, lent
-    await t.test('the transaction API is read-only; the ledger is written only by payments and adjustments', async () => {
-      assert.equal(transactions.POST, undefined)
+    await t.test('the transaction API only accepts validated categorized expenses', async () => {
+      assert.equal(typeof transactions.POST, 'function')
       assert.equal(transactions.PATCH, undefined)
       assert.equal(transactions.DELETE, undefined)
+      await json(await transactions.POST(request({ name: 'Foreign expense', amount: 20, category: 'FOOD', date: monthDay(10), accountId: foreignAccount.id })), 400)
+      assert.equal(await prisma.transaction.count({ where: { userId } }), 0)
+      assert.equal(Number((await prisma.account.findUnique({ where: { id: account.id } })).balance), 1000)
       const history = await json(await transactions.GET(new NextRequest('http://localhost/api/transactions?limit=20')))
       assert.ok(Array.isArray(history.transactions))
     })

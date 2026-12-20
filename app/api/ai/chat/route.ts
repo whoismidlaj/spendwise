@@ -43,44 +43,132 @@ export async function POST(req: NextRequest) {
   const current = now()
   const monthStart = new Date(current.getFullYear(), current.getMonth(), 1)
   const nextMonth = new Date(current.getFullYear(), current.getMonth() + 1, 1)
+  const monthAfterNext = new Date(current.getFullYear(), current.getMonth() + 2, 1)
   const lookback = new Date(current.getFullYear(), current.getMonth() - OVERDUE_LOOKBACK_MONTHS, 1)
-  const [user, accounts, incomes, goals, debts, obligations] = await Promise.all([
+  const activityStart = new Date(current.getFullYear(), current.getMonth() - 2, 1)
+  const [user, accounts, incomes, goals, debts, cards, obligations, recentActivity] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { currency: true, cashBuffer: true } }),
     prisma.account.findMany({ where: { userId, isActive: true }, select: { name: true, type: true, balance: true } }),
     prisma.incomeSource.findMany({ where: { userId, isActive: true }, include: { occurrences: true } }),
     prisma.savingsGoal.findMany({ where: { userId, isActive: true }, select: { name: true, targetAmount: true, currentAmount: true, monthlyContribution: true, targetDate: true } }),
-    prisma.debt.findMany({ where: { userId, direction: 'BORROWED', isActive: true }, select: { name: true, remaining: true, paymentAmount: true, paymentDate: true, isRecurring: true, interestRate: true } }),
-    loadObligations(prisma, userId, { from: lookback, to: new Date(nextMonth.getTime() - 1), now: current }),
+    prisma.debt.findMany({
+      where: { userId, isActive: true },
+      select: {
+        name: true, direction: true, type: true, amount: true, remaining: true, paymentAmount: true, paymentDate: true, isRecurring: true, interestRate: true,
+        totalInstallments: true, totalRepaymentAmount: true, totalInterestAmount: true, installmentSchedule: true, startDate: true, deadline: true, description: true,
+        payments: { orderBy: { paidDate: 'desc' }, take: 24, select: { amount: true, principalAmount: true, interestAmount: true, installmentNumber: true, scheduledDueDate: true, paidDate: true } },
+      },
+    }),
+    prisma.creditCard.findMany({
+      where: { userId, isActive: true },
+      select: {
+        id: true, name: true, bank: true, type: true, totalLimit: true, usedLimit: true, dueAmount: true, minimumDue: true, expectedDue: true, billDueDate: true, dueDate: true, statementDate: true,
+        bills: { orderBy: { dueDate: 'desc' }, take: 12, select: { statementDate: true, dueDate: true, statementAmount: true, minimumDue: true, paidAmount: true, paidAt: true, payments: { orderBy: { paidDate: 'desc' }, take: 12, select: { amount: true, paidDate: true } } } },
+      },
+    }),
+    loadObligations(prisma, userId, { from: lookback, to: new Date(monthAfterNext.getTime() - 1), now: current }),
+    prisma.transaction.findMany({
+      where: { userId, date: { gte: activityStart, lt: nextMonth } },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 200,
+      select: { type: true, category: true, name: true, amount: true, date: true, account: { select: { name: true } }, creditCard: { select: { name: true } } },
+    }),
   ])
 
   const today = new Date(current.getFullYear(), current.getMonth(), current.getDate())
-  const expectedIncome = incomes.reduce((sum, source) => {
-    if (source.frequency !== 'MONTHLY' || (!source.payday && source.paydayRule !== 'LAST_WORKING_DAY')) return sum
-    const date = incomeDate(current.getFullYear(), current.getMonth(), source)
-    if (!date || date < today) return sum
-    const occurrence = source.occurrences.find(item => dateKey(new Date(item.expectedDate)) === dateKey(date))
-    if (occurrence?.status === 'SKIPPED' || occurrence?.status === 'RECEIVED') return sum
-    return sum + Number(occurrence?.expectedAmount ?? source.expectedInHand)
-  }, 0)
+  const incomeForecast = [monthStart, nextMonth].map(start => {
+    const entries = incomes.flatMap(source => {
+      if (source.frequency !== 'MONTHLY' || (!source.payday && source.paydayRule !== 'LAST_WORKING_DAY')) return []
+      const date = incomeDate(start.getFullYear(), start.getMonth(), source)
+      if (!date) return []
+      const occurrence = source.occurrences.find(item => dateKey(new Date(item.expectedDate)) === dateKey(date))
+      const state = occurrence?.status === 'RECEIVED' ? 'RECEIVED' : occurrence?.status === 'SKIPPED' ? 'SKIPPED' : date < today && start.getTime() === monthStart.getTime() ? 'UNCONFIRMED_PAST' : 'EXPECTED'
+      return [{ source: source.name, date: dateKey(date), expectedAmount: Number(occurrence?.expectedAmount ?? source.expectedInHand), actualAmount: occurrence?.actualAmount == null ? null : Number(occurrence.actualAmount), state }]
+    })
+    const expectedNotReceived = entries.filter(entry => entry.state === 'EXPECTED').reduce((sum, entry) => sum + entry.expectedAmount, 0)
+    const confirmedReceived = entries.filter(entry => entry.state === 'RECEIVED').reduce((sum, entry) => sum + Number(entry.actualAmount ?? entry.expectedAmount), 0)
+    return { month: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`, expectedNotReceived, confirmedReceived, entries }
+  })
+  const expectedIncome = incomeForecast[0].expectedNotReceived
   const upcomingObligations = obligations.filter(item => item.status !== 'PAID')
   const required = upcomingObligations.filter(item => item.isRequired).reduce((sum, item) => sum + item.reservedAmount, 0)
   const optional = upcomingObligations.filter(item => !item.isRequired).reduce((sum, item) => sum + item.amount, 0)
   const savingsAllocation = goals.reduce((sum, goal) => sum + Math.min(Math.max(0, Number(goal.targetAmount) - Number(goal.currentAmount)), Number(goal.monthlyContribution)), 0)
   const balance = accounts.reduce((sum, account) => sum + Number(account.balance), 0)
   const safeToSpendEstimate = balance + expectedIncome - required - savingsAllocation - Number(user.cashBuffer)
+  const monthlyCommitments = [monthStart, nextMonth].map(start => {
+    const end = new Date(start.getFullYear(), start.getMonth() + 1, 1)
+    const monthItems = obligations.filter(item => item.dueDate >= start && item.dueDate < end)
+    const unpaid = monthItems.filter(item => item.status !== 'PAID')
+    const nonCardRequired = unpaid.filter(item => item.sourceType !== 'CARD' && item.isRequired).reduce((sum, item) => sum + item.reservedAmount, 0)
+    const cardFullAmounts = unpaid.filter(item => item.sourceType === 'CARD').reduce((sum, item) => sum + item.amount, 0)
+    const cardMinimumsKnown = unpaid.filter(item => item.sourceType === 'CARD' && item.reserves === 'MINIMUM').reduce((sum, item) => sum + item.reservedAmount, 0)
+    const cardMinimumsMissing = unpaid.filter(item => item.sourceType === 'CARD' && item.reserves !== 'MINIMUM').map(item => item.name)
+    const minimumScenarioKnownSubtotal = nonCardRequired + cardMinimumsKnown
+    const optionalAmount = unpaid.filter(item => !item.isRequired).reduce((sum, item) => sum + item.amount, 0)
+    return {
+      month: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`,
+      unpaidRequiredNonCard: nonCardRequired,
+      unpaidCardFullAmounts: cardFullAmounts,
+      unpaidRequiredFullScheduled: nonCardRequired + cardFullAmounts,
+      unpaidOptionalAmount: optionalAmount,
+      recordedCardMinimums: cardMinimumsKnown,
+      cardMinimumMissingFor: Array.from(new Set(cardMinimumsMissing)),
+      minimumPaymentScenarioKnownSubtotal: minimumScenarioKnownSubtotal,
+      minimumPaymentScenarioExactTotal: cardMinimumsMissing.length === 0 ? minimumScenarioKnownSubtotal : null,
+      minimumPaymentScenarioIsComplete: cardMinimumsMissing.length === 0,
+      unpaidRequiredCount: unpaid.filter(item => item.isRequired).length,
+      paidAmount: monthItems.filter(item => item.status === 'PAID').reduce((sum, item) => sum + Number(item.paidAmount ?? item.amount), 0),
+      items: monthItems.map(item => ({ name: item.name, kind: item.sourceType, dueDate: dateKey(item.dueDate), amount: item.amount, required: item.isRequired, reserveAmount: item.reservedAmount, reserveRule: item.reserves, status: item.status, paidDate: item.paidAt ? dateKey(item.paidAt) : null, paidAmount: item.paidAmount ?? null })),
+    }
+  })
+  const cardDetails = cards.map(card => ({
+    name: card.name,
+    provider: card.bank,
+    kind: card.type,
+    creditLimit: Number(card.totalLimit),
+    used: Number(card.usedLimit),
+    available: Number(card.totalLimit) - Number(card.usedLimit),
+    currentStatementDue: Number(card.dueAmount),
+    currentMinimumDue: Number(card.minimumDue),
+    currentMinimumDueStatus: Number(card.dueAmount) <= 0 ? 'NO_CURRENT_STATEMENT_AMOUNT_ENTERED' : Number(card.minimumDue) > 0 ? 'RECORDED' : 'NOT_ENTERED',
+    expectedDue: card.expectedDue == null ? null : Number(card.expectedDue),
+    statementDay: card.statementDate,
+    dueDay: card.dueDate,
+    currentBillDueDate: card.billDueDate ? dateKey(card.billDueDate) : null,
+    statementHistory: card.bills.map(bill => ({ statementDate: bill.statementDate ? dateKey(bill.statementDate) : null, dueDate: dateKey(bill.dueDate), statementAmount: Number(bill.statementAmount), minimumDue: Number(bill.minimumDue), paidAmount: Number(bill.paidAmount), paidDate: bill.paidAt ? dateKey(bill.paidAt) : null, payments: bill.payments.map(payment => ({ amount: Number(payment.amount), date: dateKey(payment.paidDate) })) })),
+  }))
+  const recordedExpenseTotals = new Map<string, number>()
+  for (const transaction of recentActivity) if (transaction.type === 'EXPENSE' && transaction.category) {
+    const key = `${dateKey(transaction.date).slice(0, 7)}:${transaction.category}`
+    recordedExpenseTotals.set(key, (recordedExpenseTotals.get(key) ?? 0) + Number(transaction.amount))
+  }
   const context = {
     asOf: current.toISOString(),
-    month: `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}`,
+    currentMonth: `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}`,
+    nextMonth: `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`,
     currency: user.currency,
-    trackingNote: 'Daily expenses may not be itemized. Account balances are the user’s current reconciled starting point.',
-    plan: { currentBalances: balance, expectedIncomeNotYetReceived: expectedIncome, unpaidRequiredPayments: required, optionalPaymentsNotIncludedInSafeToSpend: optional, monthlySavingsAllocations: savingsAllocation, safetyBuffer: Number(user.cashBuffer), safeToSpendEstimate },
+    trackingNote: 'Daily spending may be only partly itemized. Current account balances already include recorded activity and any manual balance adjustments. Do not subtract past recorded expenses from current balances again.',
+    plan: { currentBalances: balance, expectedIncomeNotYetReceivedThisMonth: expectedIncome, unpaidRequiredPaymentsThisMonth: required, optionalPaymentsNotIncludedInSafeToSpend: optional, monthlySavingsAllocations: savingsAllocation, safetyBuffer: Number(user.cashBuffer), safeToSpendEstimate },
     accounts: accounts.map(account => ({ name: account.name, type: account.type, balance: Number(account.balance) })),
-    dueItems: upcomingObligations.slice(0, 30).map(item => ({ name: item.name, dueDate: item.dueDate.toISOString().slice(0, 10), amount: item.amount, reservedAmount: item.reservedAmount, required: item.isRequired, status: item.status, kind: item.sourceType })),
-    debts: debts.map(debt => ({ name: debt.name, principalRemaining: Number(debt.remaining), scheduledPayment: debt.paymentAmount ? Number(debt.paymentAmount) : null, dueDay: debt.paymentDate, hasRecurringSchedule: debt.isRecurring, annualRatePercent: debt.interestRate ? Number(debt.interestRate) : null })),
+    monthlyCommitments,
+    income: {
+      scheduled: incomes.map(source => ({ name: source.name, type: source.type, frequency: source.frequency, expectedInHand: Number(source.expectedInHand), usualDeductions: Number(source.defaultDeductions), payday: source.payday, paydayRule: source.paydayRule })),
+      forecast: incomeForecast,
+      forecastCoverageNote: 'Forecast entries are generated for monthly payday rules. Weekly and one-time sources are listed above but are not projected into dated totals by Spendwise.',
+    },
+    cards: cardDetails,
+    debts: debts.map(debt => ({ name: debt.name, direction: debt.direction, type: debt.type, originalAmount: Number(debt.amount), remaining: Number(debt.remaining), scheduledPayment: debt.paymentAmount == null ? null : Number(debt.paymentAmount), dueDay: debt.paymentDate, hasRecurringSchedule: debt.isRecurring, totalInstallments: debt.totalInstallments, totalRepaymentAmount: debt.totalRepaymentAmount == null ? null : Number(debt.totalRepaymentAmount), totalInterestAmount: debt.totalInterestAmount == null ? null : Number(debt.totalInterestAmount), annualRatePercent: debt.interestRate == null ? null : Number(debt.interestRate), deadline: debt.deadline ? dateKey(debt.deadline) : null, description: debt.description, installmentSchedule: debt.installmentSchedule, recentPayments: debt.payments.map(payment => ({ amount: Number(payment.amount), principal: payment.principalAmount == null ? null : Number(payment.principalAmount), interest: payment.interestAmount == null ? null : Number(payment.interestAmount), installment: payment.installmentNumber, scheduledDate: payment.scheduledDueDate ? dateKey(payment.scheduledDueDate) : null, paidDate: dateKey(payment.paidDate) })) })),
     savingsGoals: goals.map(goal => ({ name: goal.name, target: Number(goal.targetAmount), saved: Number(goal.currentAmount), monthlyContribution: Number(goal.monthlyContribution), targetDate: goal.targetDate?.toISOString().slice(0, 10) ?? null })),
+    recentActivity: recentActivity.map(item => ({ type: item.type, category: item.category, name: item.name, amount: Number(item.amount), date: dateKey(item.date), account: item.account?.name ?? null, card: item.creditCard?.name ?? null })),
+    recordedExpenseTotalsByMonthAndCategory: Array.from(recordedExpenseTotals.entries()).map(([key, amount]) => ({ month: key.slice(0, 7), category: key.slice(8), amount })),
+    openDueItems: upcomingObligations.slice(0, 100).map(item => ({ name: item.name, type: item.sourceType, dueDate: dateKey(item.dueDate), fullAmount: item.amount, plannedAmount: item.reservedAmount, reserveRule: item.reserves, required: item.isRequired, status: item.status })),
   }
 
-  const systemInstruction = `You are Ask Spendwise, a careful finance explainer. Answer using only the supplied financial snapshot and conversation. State assumptions, distinguish confirmed from expected amounts, and say when data is missing. Daily spending may not be logged; never imply the snapshot knows unrecorded purchases. The safe-to-spend figure is an estimate based on current balances, expected income not yet received, unpaid required payments, planned savings and the cash buffer; optional payments are shown separately. Give a short answer first, then the calculation or reasoning and one useful next step. Do not claim to provide regulated financial, tax, legal, or investment advice. You are read-only: never claim to have changed or scheduled anything. Financial snapshot JSON: ${JSON.stringify(context)}`
+  const systemInstruction = `You are Spendwise's plain-language finance helper. Use the complete saved-data snapshot and recent chat only. Never invent a value or say something is absent when the relevant section contains it. Explain dates and amounts in the user's currency. Distinguish recorded statement dues from estimates and from monthly loan installments.
+
+For credit cards, use monthlyCommitments.items.reserveRule and cards.currentMinimumDueStatus. A card reserveRule of MINIMUM means the saved due date is planned at the recorded minimum, while amount is the full statement amount. FULL means the minimum was not available to the planner; inspect cards and say exactly which minimum is missing. Never treat a loan EMI as a card minimum. If a requested total cannot be exact, show the known subtotal and list the missing values. Do not claim no minimum exists merely because it was not entered. monthlyCommitments contains the selected month only; list openDueItems separately as overdue/carry-in and do not silently drop them from an overall amount the user asks to fund.
+
+Answer in a calm, practical, easy-to-scan way. Start with a direct answer in at most two short sentences. For multi-part answers, use small headings and short bullets; put totals and due dates first, then one compact calculation, then one useful next step. Aim for 120 words or less, using up to 220 only when a breakdown is needed. Use ₹ with Indian digit grouping for INR. Avoid long reasoning dumps, repeated disclaimers, generic apologies, provider/model self-description, and formal advice boilerplate. Include estimates and uncertainty briefly. Do not repeat the whole snapshot. Daily expenses may be incomplete; current balances already include recorded activity, so do not subtract recent expenses twice. You are read-only and cannot change or schedule anything. Financial snapshot JSON: ${JSON.stringify(context)}`
   const contents = [...history, { role: 'user' as const, text: message }]
 
   let response: Response

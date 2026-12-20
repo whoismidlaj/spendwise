@@ -221,6 +221,14 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Replaced the floating recent-chat popover with a mobile sheet showing saved conversation titles, recency, current-chat state, and per-chat deletion. Common answer Markdown headings, bold, italics, and bullet lists now render as readable text.
 - Verification: TypeScript and whitespace checks passed. Phone and desktop browser checks confirmed the composer stays within 12px of the viewport bottom and the history sheet opens (2/2). Installed iPhone keyboard behavior still needs device confirmation.
 
+## 2026-12-20 — Ask Spendwise snapshot and answer clarity
+
+- Expanded the provider snapshot to include both current and next-month income forecasts; paid and unpaid commitment occurrences with minimum/full reserve rules; explicit card limits, statement/minimum values and statement history; borrowed and owed debts with schedules and payment history; savings goals; and recent ledger activity/recorded expense totals.
+- Fixed the obligation snapshot range to include the full next month. It now calculates a non-card required subtotal plus recorded card minimums, returns an exact minimum-only total only when every due card has a recorded minimum, and marks missing-card cases incomplete. Older unpaid items remain available as carry-in context.
+- Added explicit unknown-minimum markers and instructions not to infer that a minimum is absent when it was simply not entered. Clarified that recorded activity is already reflected in current balances.
+- Rewrote response guidance for a short direct answer, readable headings/bullets, concise calculation, one next step, and clearly labeled known totals versus missing inputs. Updated user-facing provider data disclosure and fixed the stale “chat is not stored” settings copy.
+- Verification: the full integration/unit suite passed (43 passed, 1 environment-dependent backup test skipped), TypeScript passed, and `git diff --check` passed. No live provider call was made as part of this change.
+
 ## 2026-12-20 — Optional everyday expense tracker
 
 - Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.

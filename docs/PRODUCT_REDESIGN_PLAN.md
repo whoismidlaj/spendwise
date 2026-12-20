@@ -245,7 +245,7 @@ The chat should help the user understand their own data and compare plans:
 ### Safety and trust model
 
 - The server makes the AI request; never expose a Google AI Studio key in the browser.
-- Send only the minimum relevant, structured financial context for the question.
+- Send a structured, bounded read-only snapshot with account balances, current/next-month income forecasts, unpaid and paid commitments, card statement/minimum amounts and status, debt schedules and payment history, receivables, savings goals, and recent recorded ledger activity. Clearly mark dates and unknown/unentered amounts; do not imply unlogged purchases are covered.
 - Let the user choose the provider and bring their own API key. Initial providers should use one adapter interface, with Google AI Studio/Gemini as the first provider option and room for other providers later.
 - Store provider settings encrypted server-side where possible; never expose keys to client-side JavaScript, include them in backups by default, or send them to another provider.
 - Clearly label AI output as guidance, not financial, tax, legal, or investment advice.
@@ -361,6 +361,7 @@ This section records what is actually present in the repository as of the latest
 - Multiple savings goals have a data model, migration, API, and Income screen.
 - Savings goals can set a monthly contribution; Home subtracts the remaining monthly goal allocations from safe-to-spend and exposes the full calculation. Contributions are planning allocations only and are never moved automatically.
 - Ask Spendwise has user-managed Gemini/OpenAI keys encrypted server-side, a read-only financial snapshot, persistent per-user conversations with recent history and deletion, a sticky composer, no bottom dock on the chat route, and a top-bar entry point. Provider keys and conversations are excluded from financial backups; chat cannot mutate money records.
+- The AI snapshot includes current and next-month income entries, paid/unpaid commitment occurrences with minimum-versus-full reserve rules, card statement history and missing-minimum markers, all active borrowed/owed debts with schedules and recent payments, savings goals, and up to 200 ledger activities across the last three months. Response instructions require direct, concise totals and explicit unknowns; a missing minimum is no longer described as no minimum.
 - Home combines overdue payments, a projected buffer shortfall, payments due within seven days, and past income awaiting confirmation into one ordered “Needs your attention” list. Each payment link opens the matching Payments filter.
 - Home shows a first-use setup guide until a starting account and supported monthly income source are configured; recurring payments and savings goals are presented as optional additions.
 - Past income confirmation opens one review sheet for actual amount, date, and destination account, with an option not to credit the balance twice. Skipping a payday remains a separate action.

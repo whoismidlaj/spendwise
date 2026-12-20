@@ -140,7 +140,7 @@ export default function AskSpendwisePage() {
       </div>
     </header>
 
-    <div className="mx-4 mb-3 flex shrink-0 items-start gap-2.5 rounded-2xl border border-border bg-surface-card px-3 py-2.5 text-xs leading-5 text-gray-600 sm:mx-0"><Sparkles size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden /><p>Answers use your saved plan and balances. Daily spending you have not recorded may be missing. Review important numbers in Spendwise.</p></div>
+    <div className="mx-4 mb-3 flex shrink-0 items-start gap-2.5 rounded-2xl border border-border bg-surface-card px-3 py-2.5 text-xs leading-5 text-gray-600 sm:mx-0"><Sparkles size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden /><p>Answers can use your saved accounts, debts, card dues, income, savings goals, recorded expenses, and payment history. Unlogged spending may be missing; verify important figures in Spendwise.</p></div>
 
     <section aria-label="Conversation" aria-live="polite" style={{ paddingBottom: `${composerHeight + 12}px` }} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-0">
       {configured === false && !messages.length && <Card className="space-y-3 p-5 text-center"><div className="mx-auto grid size-12 place-items-center rounded-full bg-primary/10 text-primary"><Settings2 size={21} aria-hidden /></div><h3 className="font-semibold">Connect your AI provider</h3><p className="text-sm text-gray-600">Add a Gemini or OpenAI key in Settings. It is encrypted and never shown again.</p><Link href="/settings/ai" className="native-press inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--on-accent)]">Set up provider</Link></Card>}

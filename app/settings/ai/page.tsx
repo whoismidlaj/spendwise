@@ -58,7 +58,7 @@ export default function AiSettingsPage() {
 
   return <PageContainer className="max-w-2xl space-y-4">
     <Link href="/settings" className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-primary"><ArrowLeft size={16} aria-hidden />Settings</Link>
-    <div><p className="text-xs font-semibold uppercase tracking-[.14em] text-primary">Ask Spendwise</p><h2 className="mt-1 text-2xl font-bold tracking-tight">AI provider</h2><p className="mt-1 text-sm text-gray-600">Choose a provider and connect your own key. Spendwise sends questions and a small read-only money snapshot to that provider.</p></div>
+    <div><p className="text-xs font-semibold uppercase tracking-[.14em] text-primary">Ask Spendwise</p><h2 className="mt-1 text-2xl font-bold tracking-tight">AI provider</h2><p className="mt-1 text-sm text-gray-600">Choose a provider and connect your own key. Spendwise sends your question, recent chat context, and a read-only snapshot of saved accounts, debts, card dues, income, savings goals, recorded expenses, and payment history.</p></div>
 
     <Card className="space-y-4 p-4 sm:p-5">
       <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><Sparkles size={19} aria-hidden /></span><div><h3 className="font-semibold">Choose an AI provider</h3><p className="mt-0.5 text-xs text-gray-600">Your key is encrypted on this server and never sent to the browser after saving.</p></div></div>
@@ -89,6 +89,6 @@ export default function AiSettingsPage() {
       </ul>
     </Card>
     {config.configured && <Link href="/ask" className="block"><Button size="lg" className="w-full">Open Ask Spendwise</Button></Link>}
-    <ConfirmDialog open={removeOpen} title="Remove provider key?" destructive confirmLabel="Remove key" loading={busy} message="Ask Spendwise will stop working until you connect a provider key again. Your chat is not stored." onConfirm={removeKey} onCancel={() => setRemoveOpen(false)} />
+    <ConfirmDialog open={removeOpen} title="Remove provider key?" destructive confirmLabel="Remove key" loading={busy} message="Ask Spendwise will stop working until you connect a provider key again. Your saved chats remain in your account and can be deleted from Recent chats." onConfirm={removeKey} onCancel={() => setRemoveOpen(false)} />
   </PageContainer>
 }
