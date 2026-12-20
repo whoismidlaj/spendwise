@@ -166,11 +166,10 @@
   }
 }
 
-/* Installed PWAs draw into the device safe area. Mobile browsers keep their
-   own toolbar and system navigation outside the app viewport. */
+/* Installed PWAs draw into the device safe area. Put the dock near the home
+   indicator instead of stacking the entire safe area below the pill. */
 @media (display-mode: standalone) {
   .mobile-bottom-nav {
-    bottom: calc(12px + env(safe-area-inset-bottom));
     height: 68px;
     padding-bottom: 0;
   }
@@ -178,9 +177,15 @@
   .mobile-fab {
     bottom: calc(72px + env(safe-area-inset-bottom));
   }
+}
+
+@media (display-mode: standalone) and (max-width: 639px) {
+  .mobile-bottom-nav {
+    bottom: max(8px, calc(env(safe-area-inset-bottom) - 12px));
+  }
 
   .safe-bottom {
-    padding-bottom: calc(112px + env(safe-area-inset-bottom));
+    padding-bottom: calc(96px + max(8px, calc(env(safe-area-inset-bottom) - 12px)));
   }
 }
 

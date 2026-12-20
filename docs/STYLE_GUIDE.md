@@ -112,6 +112,7 @@ Use `SlidingTabs` from `components/ui/SlidingTabs.tsx` for switchers, filters, a
 - The dock wrapper is transparent. Only the pill itself has background, border, and shadow.
 - Top bar and dock share surface/translucency/border tokens, but must not look like disconnected website chrome.
 - Respect `viewport-fit=cover` and safe-area insets in standalone mode.
+- On standalone phones, place the dock within the bottom safe-area band with `max(8px, safe-area-inset-bottom - 12px)`. Match scroll padding to this offset so the last action can clear the pill.
 - Drawer and sheets mount above the shell and animate in/out consistently.
 
 ## Cards, lists, and status feedback

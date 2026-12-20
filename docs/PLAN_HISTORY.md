@@ -195,3 +195,8 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 
 - The Docker build failed at `pnpm install --frozen-lockfile` because `pnpm-lock.yaml` still listed dependency specs from before the package updates. Regenerated it with pnpm 9, matching the Dockerfile.
 - Verification: pnpm 9 frozen lockfile installation passed, and a complete local container image build passed through Prisma generation, the production Next.js compile, TypeScript, and runtime image assembly.
+
+## 2026-12-20 — Installed iPhone dock spacing
+
+- The user's PWA screenshot showed roughly a full safe-area inset plus an extra 12px below the pill dock. The standalone phone rule now places the dock within that safe-area band, closer to the home indicator, and reduces the matching content scroll padding.
+- The floating pill width and shape are unchanged. Chromium accepts the CSS math expressions; the final position still needs confirmation on the user's installed iPhone PWA because local browser emulation does not expose the physical safe-area inset.
