@@ -251,6 +251,13 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Added 192px and 512px manifest icons, an iOS 180px touch icon, and a 32px favicon. Updated browser/PWA theme metadata and the shared icon guidance.
 - Validation: confirmed generated assets have the declared dimensions and file formats; `git diff --check` passed.
 
+## 2026-12-20 — Mobile viewport and focus polish
+
+- Set the app viewport to scale 1 and disable user scaling to prevent accidental page zoom in the installed mobile app. Existing 16px form typography continues to prevent iOS input-focus zoom.
+- Moved shared fields and date/time pickers away from focus rings on ordinary touch focus. Keyboard `:focus-visible` remains clear, and the global tap highlight stays disabled.
+- Updated the product and style guides with the mobile interaction contract.
+- Validation: TypeScript and `git diff --check` passed. No test suite was run.
+
 ## 2026-12-20 — Optional everyday expense tracker
 
 - Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.

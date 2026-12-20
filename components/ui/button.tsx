@@ -15,7 +15,7 @@ export function Button({
     <button
       disabled={disabled || loading}
       className={cn(
-        'native-press inline-flex select-none items-center justify-center gap-1.5 rounded-xl font-medium tracking-[-.01em] transition-[transform,background-color,border-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 disabled:pointer-events-none disabled:opacity-50',
+        'native-press inline-flex select-none items-center justify-center gap-1.5 rounded-xl font-medium tracking-[-.01em] transition-[transform,background-color,border-color,color,box-shadow] duration-200 disabled:pointer-events-none disabled:opacity-50',
         variant === 'primary' && 'bg-primary text-[var(--on-accent)] shadow-sm hover:bg-primary-hover hover:shadow-md active:shadow-none',
         variant === 'outline' && 'border border-border bg-surface-card text-gray-700 shadow-sm hover:bg-surface-offset',
         variant === 'ghost' && 'bg-transparent text-gray-600 hover:bg-surface-offset hover:text-gray-900',

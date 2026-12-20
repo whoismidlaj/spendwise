@@ -149,7 +149,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
         className={cn(
           'flex items-center justify-between px-3 py-2.5 rounded-xl border border-border bg-surface-raised',
           'text-gray-900 text-left text-sm min-h-[44px] w-full',
-          'focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors',
+          'focus-visible:border-primary transition-colors',
           error && 'border-danger',
           className
         )}
@@ -252,7 +252,7 @@ export function TimePicker({ label, value, onChange, name, error, className }: T
   return <div className="flex w-full flex-col gap-1">
     {label && <label htmlFor={buttonId} className="text-sm font-medium text-gray-700">{label}</label>}
     <input type="hidden" name={name} value={value} />
-    <button id={buttonId} type="button" onClick={openPicker} aria-haspopup="dialog" aria-expanded={isOpen} className={cn('flex min-h-[44px] w-full items-center justify-between rounded-xl border border-border bg-surface-card px-3 py-2.5 text-left text-sm text-gray-900 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30', error && 'border-danger', className)}>
+    <button id={buttonId} type="button" onClick={openPicker} aria-haspopup="dialog" aria-expanded={isOpen} className={cn('flex min-h-[44px] w-full items-center justify-between rounded-xl border border-border bg-surface-card px-3 py-2.5 text-left text-sm text-gray-900 transition-colors focus-visible:border-primary', error && 'border-danger focus-visible:border-danger', className)}>
       <span>{displayTime(value)}</span><Clock3 size={18} className="text-gray-400" />
     </button>
     {isOpen && <PickerDialog title="Choose time" onClose={() => setIsOpen(false)}>
