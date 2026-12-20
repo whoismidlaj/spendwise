@@ -10,11 +10,11 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   globalTeardown: './teardown.ts',
-  use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   webServer: {
     command: `npm run dev -- --port ${port} --hostname 127.0.0.1`,
     cwd: process.env.E2E_APP_DIR || '..',
-    url: `http://localhost:${port}/login`,
+    url: `http://127.0.0.1:${port}/login`,
     reuseExistingServer: true,
     timeout: 120_000,
     env: { NEXTAUTH_URL: `http://127.0.0.1:${port}`, NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'e2e-secret-e2e-secret-e2e-secret-1234' },

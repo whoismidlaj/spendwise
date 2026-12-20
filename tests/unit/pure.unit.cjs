@@ -97,3 +97,42 @@ test('last working day skips weekends and respects short months', () => {
   assert.equal(unconfirmedPayday({ ...source, occurrences: [{ expectedDate: new Date(2026, 9, 1, 12), status: 'RECEIVED' }] }, new Date(2026, 9, 8)), null)
   assert.equal(unconfirmedPayday({ ...source, payday: 31 }, new Date(2026, 9, 8)), null, 'a future payday is simply forecast')
 })
+
+test('debt overview totals active borrowed principal and principal paid in the selected month', () => {
+  const { buildDebtOverview } = require('../../lib/debt-overview')
+  const debts = [
+    { direction: 'BORROWED', isActive: true, amount: 1000, remaining: 800, isRecurring: true, paymentAmount: 150, payments: [
+      { amount: 220, principalAmount: 200, paidDate: new Date(2026, 9, 5, 12) },
+      { amount: 100, principalAmount: 80, paidDate: new Date(2026, 8, 5, 12) },
+    ] },
+    { direction: 'LENT', isActive: true, amount: 500, remaining: 500, isRecurring: true, paymentAmount: 50, payments: [] },
+    { direction: 'BORROWED', isActive: false, amount: 300, remaining: 0, isRecurring: true, paymentAmount: 50, payments: [
+      { amount: 55, principalAmount: 50, paidDate: new Date(2026, 9, 10, 12) },
+    ] },
+  ]
+  const overview = buildDebtOverview(debts, new Date(2026, 9, 1), new Date(2026, 10, 1))
+  assert.deepEqual(overview, {
+    activeCount: 1,
+    principalOutstanding: 800,
+    monthlyPayments: 150,
+    principalReduced: 250,
+    scheduledFutureInterest: 0,
+    scheduledFuturePayable: 0,
+  })
+})
+
+test('AI provider keys are encrypted, authenticated and require the configured vault secret', () => {
+  const original = process.env.AI_KEY_ENCRYPTION_SECRET
+  process.env.AI_KEY_ENCRYPTION_SECRET = 'unit-test-encryption-secret-that-is-long-and-private'
+  const { encryptProviderKey, decryptProviderKey } = require('../../lib/ai-key-vault')
+  const plaintext = 'sk-example-provider-secret-123456789'
+  const encrypted = encryptProviderKey(plaintext)
+  assert.notEqual(encrypted, plaintext)
+  assert.equal(encrypted.includes(plaintext), false)
+  assert.equal(decryptProviderKey(encrypted), plaintext)
+  assert.throws(() => decryptProviderKey(`${encrypted.slice(0, -1)}x`))
+  process.env.AI_KEY_ENCRYPTION_SECRET = 'a-different-server-secret'
+  assert.throws(() => decryptProviderKey(encrypted), /bad decrypt|authenticate|unable/i)
+  if (original === undefined) delete process.env.AI_KEY_ENCRYPTION_SECRET
+  else process.env.AI_KEY_ENCRYPTION_SECRET = original
+})

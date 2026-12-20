@@ -1,0 +1,41 @@
+# Spendwise agent handoff
+
+This repository is being redesigned around a mobile-first monthly money cockpit. Before making product or UI changes, read:
+
+- [Product redesign plan](docs/PRODUCT_REDESIGN_PLAN.md) — current product direction, information architecture, UX, AI guardrails, roadmap, and release gates.
+- [UI style guide](docs/STYLE_GUIDE.md) — current visual direction, tokens, shared components, and consistency rules. Treat this as the design source of truth and update it when shared decisions change.
+- [Planning history](docs/PLAN_HISTORY.md) — dated decisions and changes to the plan.
+- [Implementation and reliability plan](IMPLEMENTATION_PLAN.md) — existing technical audit and financial-correctness work.
+
+## Working rules
+
+- Planning comes before broad implementation changes.
+- Preserve user financial data and existing backup compatibility.
+- Keep one canonical management location for each financial record type.
+- Treat Home and Payments as consumers of the same obligation data.
+- Non-negotiable UI requirement: use the shared `SlidingTabs` component for switchers and tab-like selectors. It must animate the active background between items, keep selected/unselected text legible in both themes, and respect reduced-motion preferences. The bottom navigation must use the same `SlidingIndicator` primitive and motion so tab selection feels consistent. Do not replace this with static active backgrounds or one-off per-page implementations.
+- Keep animated indicators mounted while their selected value changes. Async refreshes must not replace the switcher with a loading screen; retain the current view with a clear updating state until fresh data arrives so the indicator can visibly slide.
+- After UI changes, inspect every affected light/dark state and check the actual selected-state foreground against the indicator surface; semantic dark text tokens can become too light on a white selected pill unless the inverse tone is used.
+- When the user reports theme/color inconsistency, audit shared color definitions and every affected route/state; do not stop after fixing one screenshot. Verify all main routes in light and dark at mobile and desktop widths, and report exact coverage and blockers.
+- Design finance flows around the user's actual tracking habits: overdue payment entry must preserve the original due date and actual paid date, and must let the user record a payment without adjusting an account balance already reconciled to reality. Keep manual daily expense logging optional.
+- Monthly savings allocations reduce safe-to-spend and must be clearly explained; creating or changing a goal must never transfer money automatically.
+- For AI features, encrypt provider secrets at rest and keep them server-side; never include them in backups or send a key to a provider other than its owner-selected provider. Chat has read-only financial context and is not persisted by default. Require explicit confirmation before any future financial mutation.
+- Add a dated entry to `docs/PLAN_HISTORY.md` when the product direction or major architecture decision changes.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

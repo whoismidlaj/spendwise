@@ -6,6 +6,7 @@ import { now as currentTime } from '@/lib/clock'
 import { dateKey, monthDate, monthsInRange } from '@/lib/planning'
 import { incomeDate } from '@/lib/income'
 import { loadObligations, OVERDUE_LOOKBACK_MONTHS } from '@/lib/obligations'
+import { buildDebtOverview } from '@/lib/debt-overview'
 
 type FlowItem = {
   id: string
@@ -38,10 +39,12 @@ export async function GET(req: NextRequest) {
   const generationStart = monthStart
   const lookbackStart = new Date(now.getFullYear(), now.getMonth() - OVERDUE_LOOKBACK_MONTHS, 1)
   const months = monthsInRange(generationStart, end)
-  const [user, accounts, incomeSources] = await Promise.all([
+  const [user, accounts, incomeSources, savingsGoals, debts] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: session.user.id }, select: { cashBuffer: true } }),
     prisma.account.findMany({ where: { userId: session.user.id, isActive: true }, select: { id: true, name: true, balance: true } }),
     prisma.incomeSource.findMany({ where: { userId: session.user.id, isActive: true }, include: { account: { select: { name: true } }, occurrences: true } }),
+    prisma.savingsGoal.findMany({ where: { userId: session.user.id, isActive: true }, select: { targetAmount: true, currentAmount: true, monthlyContribution: true } }),
+    prisma.debt.findMany({ where: { userId: session.user.id, direction: 'BORROWED' }, include: { payments: true } }),
   ])
   const items: FlowItem[] = []
   const unconfirmedIncome: { sourceId: string; name: string; date: Date; amount: number }[] = []
@@ -85,6 +88,11 @@ export async function GET(req: NextRequest) {
     .reduce((total, item) => total + Number(item.actualAmount || 0), 0)
   const requiredPayments = selectedItems.filter(item => item.kind === 'PAYMENT' && item.isEssential).reduce((total, item) => total + item.reservedAmount, 0)
   const optionalPayments = selectedItems.filter(item => item.kind === 'PAYMENT' && !item.isEssential).reduce((total, item) => total + item.amount, 0)
+  const plannedSavings = savingsGoals.reduce((total, goal) => {
+    const remaining = Math.max(0, Number(goal.targetAmount) - Number(goal.currentAmount))
+    return total + Math.min(remaining, Number(goal.monthlyContribution))
+  }, 0)
+  const debtOverview = buildDebtOverview(debts, start, endExclusive)
   const cashBuffer = Number(user.cashBuffer)
   let running = openingBalance
   let lowest = running
@@ -94,6 +102,14 @@ export async function GET(req: NextRequest) {
     return { ...item, projectedBalance: running }
   })
   return NextResponse.json(toJson({
-    accounts, unconfirmedIncome, items: timeline, summary: { bankBalance, openingBalance, expectedIncome, receivedIncome, requiredPayments, optionalPayments, cashBuffer, safeToSpend: openingBalance + expectedIncome - requiredPayments - cashBuffer, lowestProjectedBalance: lowest, shortfall: Math.max(0, cashBuffer - lowest) },
+    accounts,
+    setup: {
+      hasAccount: accounts.length > 0,
+      hasMonthlyIncome: incomeSources.some(income => income.frequency === 'MONTHLY' && (income.payday || income.paydayRule === 'LAST_WORKING_DAY')),
+    },
+    debtOverview,
+    unconfirmedIncome,
+    items: timeline,
+    summary: { bankBalance, openingBalance, expectedIncome, receivedIncome, requiredPayments, optionalPayments, plannedSavings, cashBuffer, safeToSpend: openingBalance + expectedIncome - requiredPayments - plannedSavings - cashBuffer, lowestProjectedBalance: lowest, shortfall: Math.max(0, cashBuffer - lowest) },
   }))
 }

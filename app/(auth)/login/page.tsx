@@ -15,28 +15,34 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true); setError('')
-    const res = await signIn('credentials', { email, password, redirect: false })
-    if (res?.error) {
-      setError('Invalid email or password')
+    try {
+      const res = await signIn('credentials', { email, password, callbackUrl: '/dashboard', redirect: false })
+      const destination = res?.url ? new URL(res.url, window.location.origin).pathname : ''
+      if (!res || !res.ok || res.error || destination === '/api/auth/signin') {
+        setError(res?.error === 'CredentialsSignin' ? 'Invalid email or password' : 'Sign-in did not complete. Please try again.')
+        setLoading(false)
+        return
+      }
+      router.replace('/dashboard')
+    } catch {
+      setError('Unable to reach sign-in. Check your connection and try again.')
       setLoading(false)
-    } else {
-      router.push('/dashboard')
     }
   }
 
   return (
-    <div className="min-h-screen bg-surface dark:bg-gray-950 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-surface flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="w-14 h-14 bg-primary rounded-2xl flex items-center justify-center mx-auto mb-3">
-            <span className="text-white text-2xl font-bold">S</span>
+            <span className="text-[var(--on-accent)] text-2xl font-bold">S</span>
           </div>
-          <h1 className="text-2xl font-bold dark:text-white">Spendwise</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Your personal finance tracker</p>
+          <h1 className="text-2xl font-bold text-gray-900">Spendwise</h1>
+          <p className="text-gray-500 text-sm mt-1">Your personal finance tracker</p>
         </div>
 
-        <div className="bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-sm border border-border dark:border-gray-800">
-          <h2 className="text-lg font-semibold mb-5 dark:text-white">Welcome back</h2>
+        <div className="bg-surface-card rounded-3xl p-6 shadow-sm border border-border">
+          <h2 className="text-lg font-semibold mb-5 text-gray-900">Welcome back</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
               label="Email"
@@ -60,13 +66,13 @@ export default function LoginPage() {
             <Button type="submit" size="lg" loading={loading}>Sign In</Button>
           </form>
 
-          <div className="mt-4 p-3 bg-surface-offset dark:bg-gray-800 rounded-xl text-xs text-gray-500 dark:text-gray-400">
+          <div className="mt-4 p-3 bg-surface-offset rounded-xl text-xs text-gray-600">
             <p className="font-medium mb-0.5">Demo credentials</p>
             <p>Email: demo@spendwise.app</p>
             <p>Password: demo1234</p>
           </div>
 
-          <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-4">
+          <p className="text-center text-sm text-gray-500 mt-4">
             Don&apos;t have an account?{' '}
             <Link href="/register" className="text-primary font-medium hover:underline">Register</Link>
           </p>

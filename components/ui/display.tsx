@@ -25,7 +25,7 @@ export function Badge({ children, color, className, style }: BadgeProps) {
 export function Card({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div className={cn(
-      'bg-white dark:bg-gray-900 rounded-2xl border border-border dark:border-gray-800 shadow-sm',
+      'rounded-3xl border border-border bg-surface-card text-gray-900 shadow-[var(--shadow-card)]',
       className
     )}>
       {children}
@@ -42,9 +42,9 @@ export function ProgressBar({
   className?: string
 }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
-  const color = pct < 30 ? '#437a22' : pct < 70 ? '#da7101' : '#a12c7b'
+  const color = pct < 30 ? 'var(--danger)' : pct < 70 ? 'var(--warning)' : 'var(--accent)'
   return (
-    <div className={cn('h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden', className)}>
+    <div className={cn('h-1.5 bg-surface-offset rounded-full overflow-hidden', className)}>
       <div
         className="h-full rounded-full transition-all duration-500"
         style={{ width: `${pct}%`, backgroundColor: color }}

@@ -42,7 +42,7 @@ function AccountForm({ onSuccess, initial }: { onSuccess: () => void; initial?: 
       </Select>
       {!initial && <Input label="Opening balance" type="number" value={balance} onChange={event => setBalance(event.target.value)} placeholder="0" />}
       <fieldset>
-        <legend className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Colour</legend>
+        <legend className="mb-2 block text-sm font-medium text-gray-700">Colour</legend>
         <div className="flex gap-2">
           {COLORS.map((value, index) => (
             <button key={value} type="button" onClick={() => setColor(value)} aria-label={COLOR_NAMES[index]} aria-pressed={color === value}
@@ -88,10 +88,10 @@ export function BankAccountsPanel() {
           <button type="button" aria-expanded={expanded === account.id} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2.5 p-3.5 text-left" onClick={() => setExpanded(expanded === account.id ? null : account.id)}>
             <InstitutionLogo institution={account.institution} size={36} />
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold dark:text-white min-[390px]:text-base">{account.name}</p>
-              <Badge className="mt-0.5 max-w-full truncate bg-surface-offset text-[11px] text-gray-500 dark:bg-gray-800 dark:text-gray-400">{INSTITUTIONS[account.institution]?.label || account.type}</Badge>
+              <p className="truncate text-sm font-semibold text-gray-900 min-[390px]:text-base">{account.name}</p>
+              <Badge className="mt-0.5 max-w-full truncate bg-surface-offset text-[11px] text-gray-600">{INSTITUTIONS[account.institution]?.label || account.type}</Badge>
             </div>
-            <p className="whitespace-nowrap text-right text-sm font-bold tabular-nums dark:text-white min-[390px]:text-base">{formatCurrency(account.balance)}</p>
+            <p className="whitespace-nowrap text-right text-sm font-bold tabular-nums text-gray-900 min-[390px]:text-base">{formatCurrency(account.balance)}</p>
             <ChevronDown size={15} aria-hidden className={cn('text-gray-400 transition-transform', expanded === account.id && 'rotate-180')} />
           </button>
           {expanded === account.id && (

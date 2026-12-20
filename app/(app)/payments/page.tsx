@@ -1,30 +1,35 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CalendarClock, CheckCircle2, Undo2 } from 'lucide-react'
-import { Badge, Button, Card, EmptyState, InlineError, Input, LoadingState, PageContainer, RecordList, Select, Sheet, SummaryCard } from '@/components/ui'
+import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Undo2 } from 'lucide-react'
+import { Badge, Button, Card, EmptyState, InlineError, Input, LoadingState, PageContainer, RecordList, Select, Sheet, SlidingTabs, SummaryCard } from '@/components/ui'
 import { formatCurrency } from '@/lib/currency'
 import type { Obligation } from '@/lib/obligations'
 
 type Account = { id: string; name: string }
 type Row = Omit<Obligation, 'dueDate' | 'paidAt'> & { dueDate: string; paidAt?: string }
 type Checklist = { month: string; items: Row[]; summary: { total: number; paid: number; remaining: number; overdueCount: number } }
+type Filter = 'ALL' | 'OVERDUE' | 'UPCOMING' | 'PAID'
 
 const sourceLabel: Record<string, string> = { RECURRING: 'Recurring', LOAN: 'Loan', DEBT: 'Debt', CARD: 'Card bill' }
 const today = () => new Date().toISOString().slice(0, 10)
 const dayLabel = (date: string) => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 const dateOnly = (date: string) => new Date(date).toLocaleDateString('en-CA')
+const monthLabel = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+const currentMonth = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` }
+const shiftMonth = (month: string, offset: number) => { const date = new Date(`${month}-01T12:00:00`); date.setMonth(date.getMonth() + offset); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` }
 
 async function request(url: string, method: string, body: unknown) {
   const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Request failed')
 }
 
-function payRequest(item: Row, accountId: string, paidDate: string) {
+function payRequest(item: Row, accountId: string, paidDate: string, balanceAlreadyUpdated: boolean) {
   const due = dateOnly(item.dueDate)
-  if (item.sourceType === 'RECURRING') return request(`/api/payment-plans/${item.sourceId}/pay`, 'POST', { dueDate: due, amount: item.amount, accountId })
-  if (item.sourceType === 'CARD') return request(`/api/credit-cards/${item.sourceId}/pay`, 'POST', { amount: item.amount, accountId, dueDate: due, paidDate })
-  return request(`/api/debts/${item.sourceId}/pay`, 'POST', { amount: item.amount, accountId, paidDate, ...(item.installmentNumber ? { installmentNumber: item.installmentNumber } : {}) })
+  const account = balanceAlreadyUpdated ? {} : { accountId }
+  if (item.sourceType === 'RECURRING') return request(`/api/payment-plans/${item.sourceId}/pay`, 'POST', { dueDate: due, amount: item.amount, paidDate, ...account, balanceAlreadyUpdated })
+  if (item.sourceType === 'CARD') return request(`/api/credit-cards/${item.sourceId}/pay`, 'POST', { amount: item.amount, ...account, dueDate: due, paidDate, balanceAlreadyUpdated })
+  return request(`/api/debts/${item.sourceId}/pay`, 'POST', { amount: item.amount, ...account, paidDate, balanceAlreadyUpdated, ...(item.installmentNumber ? { installmentNumber: item.installmentNumber } : {}) })
 }
 
 function undoRequest(item: Row) {
@@ -43,17 +48,25 @@ export default function PaymentsPage() {
   const [undoing, setUndoing] = useState<Row | null>(null)
   const [accountId, setAccountId] = useState('')
   const [paidDate, setPaidDate] = useState(today())
+  const [balanceAlreadyUpdated, setBalanceAlreadyUpdated] = useState(false)
+  const [month, setMonth] = useState(currentMonth())
+  const [filter, setFilter] = useState<Filter>('ALL')
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('filter')
+    if (requested === 'ALL' || requested === 'OVERDUE' || requested === 'UPCOMING' || requested === 'PAID') setFilter(requested)
+  }, [])
 
   async function load() {
     setLoading(true); setError('')
     try {
-      const [obligations, accountResponse] = await Promise.all([fetch('/api/obligations'), fetch('/api/accounts')])
+      const [obligations, accountResponse] = await Promise.all([fetch(`/api/obligations?month=${month}`), fetch('/api/accounts')])
       if (!obligations.ok) throw new Error((await obligations.json()).error || 'Unable to load payments')
       setData(await obligations.json())
       if (accountResponse.ok) setAccounts(await accountResponse.json())
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load payments') } finally { setLoading(false) }
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [month])
 
   async function run(action: () => Promise<void>, done: () => void) {
     setSaving(true); setError('')
@@ -61,27 +74,43 @@ export default function PaymentsPage() {
   }
 
   const items = data?.items ?? []
+  const filters: Array<{ id: Filter; label: string; detail: string }> = [
+    { id: 'ALL', label: 'All', detail: String(items.length) },
+    { id: 'OVERDUE', label: 'Overdue', detail: String(items.filter(item => item.status === 'OVERDUE').length) },
+    { id: 'UPCOMING', label: 'Upcoming', detail: String(items.filter(item => item.status === 'UPCOMING').length) },
+    { id: 'PAID', label: 'Paid', detail: String(items.filter(item => item.status === 'PAID').length) },
+  ]
+  const visibleItems = filter === 'ALL' ? items : items.filter(item => item.status === filter)
   const groups = [
-    { title: 'Overdue', rows: items.filter(item => item.status === 'OVERDUE') },
-    { title: 'Upcoming', rows: items.filter(item => item.status === 'UPCOMING') },
-    { title: 'Paid', rows: items.filter(item => item.status === 'PAID') },
+    { title: 'Overdue', rows: visibleItems.filter(item => item.status === 'OVERDUE') },
+    { title: 'Upcoming', rows: visibleItems.filter(item => item.status === 'UPCOMING') },
+    { title: 'Paid', rows: visibleItems.filter(item => item.status === 'PAID') },
   ].filter(group => group.rows.length)
 
   return <PageContainer>
-    <SummaryCard label="Still to pay this month" value={formatCurrency(data?.summary.remaining ?? 0)} detail={`${formatCurrency(data?.summary.paid ?? 0)} paid · ${data?.summary.overdueCount ? `${data.summary.overdueCount} overdue` : 'Nothing overdue'}`} />
+    <div className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-surface-card px-2 py-2 shadow-sm">
+      <Button variant="ghost" size="sm" aria-label="Previous month" onClick={() => setMonth(value => shiftMonth(value, -1))}><ChevronLeft size={18} aria-hidden /></Button>
+      <div className="text-center"><p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Payment plan</p><p className="text-sm font-bold">{monthLabel(month)}</p></div>
+      <Button variant="ghost" size="sm" aria-label="Next month" onClick={() => setMonth(value => shiftMonth(value, 1))}><ChevronRight size={18} aria-hidden /></Button>
+    </div>
+    <SummaryCard label="Still to handle" value={formatCurrency(data?.summary.remaining ?? 0)} detail={`${formatCurrency(data?.summary.paid ?? 0)} paid · ${data?.summary.overdueCount ? `${data.summary.overdueCount} overdue` : 'Nothing overdue'}`} />
     <InlineError message={error} />
-    {loading && !data ? <LoadingState label="Loading payments…" /> : items.length === 0 ? <EmptyState icon={<CalendarClock />} title="No payments this month" description="Recurring payments, loans, and card bills added in Accounts appear here." /> : groups.map(group => <section key={group.title} aria-label={group.title} className="space-y-2">
+    {loading && !data ? <LoadingState label="Loading payments…" /> : items.length === 0 ? <EmptyState icon={<CalendarClock />} title="No payments this month" description="Recurring payments, loans, and card bills added in Accounts appear here." /> : <>
+      <SlidingTabs label="Payment filters" active={filter} onChange={id => setFilter(id as Filter)} shape="pill" items={filters.map(({ id, label, detail }) => ({ id, label, detail }))} />
+      {groups.map(group => <section key={group.title} aria-label={group.title} className="space-y-2">
       <h2 className="px-1 text-sm font-semibold text-gray-500">{group.title} · {group.rows.length}</h2>
       <RecordList label={group.title}>{group.rows.map(item => <li key={item.key} className={`flex items-center gap-3 px-3.5 py-3.5 ${item.status === 'PAID' ? 'opacity-70' : ''}`}>
         <div className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl ${item.status === 'OVERDUE' ? 'bg-danger/10 text-danger' : item.status === 'PAID' ? 'bg-success/10 text-success' : 'bg-primary/10 text-primary'}`}>{item.status === 'PAID' ? <CheckCircle2 size={15} aria-hidden /> : <CalendarClock size={15} aria-hidden />}<span className="text-[9px] font-bold">{new Date(item.dueDate).getDate()}</span></div>
         <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><p className="truncate text-sm font-semibold">{item.name}</p>{item.installmentNumber && <Badge className="text-[10px]">#{item.installmentNumber}</Badge>}</div>
           <p className="mt-0.5 truncate text-[11px] text-gray-500">{dayLabel(item.dueDate)} · {item.isRequired ? 'Required' : 'Optional'} · {sourceLabel[item.sourceType]}{item.status === 'PAID' && item.paidAt ? ` · paid ${dayLabel(item.paidAt)}` : ''}{item.interest !== undefined && item.principal !== undefined ? ` · ${formatCurrency(item.principal)} principal, ${formatCurrency(item.interest)} interest` : ''}</p></div>
         <div className="shrink-0 text-right"><p className="text-sm font-bold tabular-nums">{formatCurrency(item.amount)}</p>
-          {item.actions.includes('pay') && <Button size="sm" className="mt-1 gap-1" onClick={() => { setPaying(item); setAccountId(''); setPaidDate(today()) }} aria-label={`Mark ${item.name} paid`}><CheckCircle2 size={13} aria-hidden /> Paid</Button>}
+          {item.actions.includes('pay') && <Button size="sm" className="mt-1 gap-1" onClick={() => { setPaying(item); setAccountId(''); setPaidDate(today()); setBalanceAlreadyUpdated(false) }} aria-label={`Record payment for ${item.name}`}><CheckCircle2 size={13} aria-hidden /> Record payment</Button>}
           {item.actions.includes('unpay') && <Button size="sm" variant="outline" className="mt-1 gap-1" onClick={() => setUndoing(item)} aria-label={`Mark ${item.name} unpaid`}><Undo2 size={13} aria-hidden /> Undo</Button>}</div>
       </li>)}</RecordList></section>)}
+      {visibleItems.length === 0 && <EmptyState title={`No ${filter === 'UPCOMING' ? 'upcoming' : filter.toLowerCase()} payments`} description="Try another filter or add a payment source under Accounts." />}
+    </>}
 
-    <Sheet open={Boolean(paying)} onClose={() => setPaying(null)} title="Mark payment as paid">{paying && <form className="space-y-4 pb-4" onSubmit={event => { event.preventDefault(); run(() => payRequest(paying, accountId, paidDate), () => setPaying(null)) }}><div className="rounded-xl bg-surface-offset p-3 dark:bg-gray-800"><p className="font-semibold">{paying.name}</p><p className="mt-1 text-sm text-gray-500">Due {dayLabel(paying.dueDate)} · {formatCurrency(paying.amount)}</p></div><Select label="Paid from account" value={accountId} onChange={event => setAccountId(event.target.value)} required><option value="">Select account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</Select><Input label="Paid on" type="date" value={paidDate} max={today()} onChange={event => setPaidDate(event.target.value)} required />{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button type="submit" loading={saving} disabled={!accountId}>Mark paid</Button></form>}</Sheet>
-    <Sheet open={Boolean(undoing)} onClose={() => setUndoing(null)} title="Mark payment as unpaid">{undoing && <div className="space-y-4 pb-4"><p className="text-sm text-gray-600 dark:text-gray-300">This returns {formatCurrency(undoing.amount)} for {undoing.name} to the account it was paid from and restores the balance owed.</p>{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button loading={saving} onClick={() => run(() => undoRequest(undoing), () => setUndoing(null))}>Mark unpaid</Button></div>}</Sheet>
+    <Sheet open={Boolean(paying)} onClose={() => setPaying(null)} title={paying?.status === 'OVERDUE' ? 'Record missed payment' : 'Record payment'}>{paying && <form className="space-y-4 pb-4" onSubmit={event => { event.preventDefault(); run(() => payRequest(paying, accountId, paidDate, balanceAlreadyUpdated), () => setPaying(null)) }}><div className="rounded-xl bg-surface-offset p-3"><p className="font-semibold">{paying.name}</p><p className="mt-1 text-sm text-gray-500">Originally due {dayLabel(paying.dueDate)} · {formatCurrency(paying.amount)}</p>{paying.status === 'OVERDUE' && <p className="mt-2 text-xs text-gray-600">Recording it now keeps the original due date and saves the date you actually paid.</p>}</div><Input label={paying.status === 'OVERDUE' ? 'When did you pay?' : 'Payment date'} type="date" value={paidDate} max={today()} onChange={event => setPaidDate(event.target.value)} required />{!balanceAlreadyUpdated && <Select label="Paid from account" value={accountId} onChange={event => setAccountId(event.target.value)} required><option value="">Select account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</Select>}<label className="flex min-h-11 items-start gap-3 rounded-xl border border-border bg-surface-card p-3 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={balanceAlreadyUpdated} onChange={event => { setBalanceAlreadyUpdated(event.target.checked); if (event.target.checked) setAccountId('') }} /><span><span className="block font-medium">I already updated my account balance</span><span className="mt-0.5 block text-xs text-gray-500">Save the payment without subtracting it again.</span></span></label>{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button type="submit" loading={saving} disabled={!balanceAlreadyUpdated && !accountId}>Save payment</Button></form>}</Sheet>
+    <Sheet open={Boolean(undoing)} onClose={() => setUndoing(null)} title="Mark payment as unpaid">{undoing && <div className="space-y-4 pb-4"><p className="text-sm text-gray-600">This removes the payment record for {undoing.name} and restores the amount owed.{undoing.paymentAccountId ? ` It also returns ${formatCurrency(undoing.amount)} to the account balance.` : ' Your account balance will not change.'}</p>{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button loading={saving} onClick={() => run(() => undoRequest(undoing), () => setUndoing(null))}>Mark unpaid</Button></div>}</Sheet>
   </PageContainer>
 }

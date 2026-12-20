@@ -153,7 +153,16 @@ test('variable bills, usage, repayments and lending remain consistent', async t 
       assert.equal(after.items.some(item => item.name === 'Electricity'), false)
       await json(await payPaymentPlan.POST(request({ dueDate: monthDay(22), amount: 1000, accountId: account.id }), params(bill.id)), 400)
 
+      const goal = await prisma.savingsGoal.create({ data: { userId, name: 'Emergency fund', targetAmount: 2500, currentAmount: 2000, monthlyContribution: 500 } })
+      const withSavings = await json(await plan.GET(new NextRequest('http://localhost/api/plan?period=month')))
+      assert.equal(withSavings.summary.plannedSavings, 500)
+      assert.equal(withSavings.summary.safeToSpend, withSavings.summary.openingBalance + withSavings.summary.expectedIncome - withSavings.summary.requiredPayments - 500 - withSavings.summary.cashBuffer)
+      await prisma.savingsGoal.update({ where: { id: goal.id }, data: { currentAmount: 2450 } })
+      const nearTarget = await json(await plan.GET(new NextRequest('http://localhost/api/plan?period=month')))
+      assert.equal(nearTarget.summary.plannedSavings, 50, 'the plan must not reserve more than the remaining goal amount')
+
       const next = await json(await plan.GET(new NextRequest('http://localhost/api/plan?period=next')))
+      assert.equal(next.summary.plannedSavings, 50)
       const nextMonth = new Date(clockNow().getFullYear(), clockNow().getMonth() + 1, 1)
       assert.ok(next.items.length > 0)
       assert.ok(next.items.every(item => {

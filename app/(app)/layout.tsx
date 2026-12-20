@@ -5,6 +5,7 @@ import { mainNavigation as tabs } from '@/components/layout/navigation'
 import { TopBar } from '@/components/layout/TopBar'
 import { CurrencyGate } from '@/components/layout/CurrencyGate'
 import { cn } from '@/lib/utils'
+import { SlidingIndicator } from '@/components/ui'
 
 
 const pageTitles: Record<string, string> = {
@@ -13,20 +14,24 @@ const pageTitles: Record<string, string> = {
   '/accounts': 'Accounts',
   '/income': 'Income',
   '/settings': 'Settings',
+  '/settings/ai': 'AI provider',
+  '/ask': 'Ask Spendwise',
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const title = pageTitles[pathname] ?? 'Spendwise'
+  const activeTab = tabs.findIndex(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
   return (
     <div className="app-shell flex min-w-0 flex-col overflow-x-hidden">
       <TopBar title={title} />
       <div className="top-bar-spacer shrink-0" aria-hidden="true" />
-      <main className={cn("min-w-0 flex-1 overflow-x-hidden overflow-y-auto", "safe-bottom")}>
+      <main key={pathname} className={cn("native-scroll native-route min-w-0 flex-1 overflow-x-hidden overflow-y-auto", "safe-bottom")}>
         <CurrencyGate>{children}</CurrencyGate>
       </main>
-      <nav aria-label="Main" className="mobile-bottom-nav fixed left-0 right-0 z-50 border-t border-border bg-white dark:border-gray-800 dark:bg-gray-900 print:hidden">
-          <div className="flex h-14 overflow-hidden">
+      <nav aria-label="Main" className="mobile-bottom-nav fixed left-0 right-0 z-50 print:hidden">
+          <div className="mobile-dock relative mx-auto flex h-[68px] max-w-lg items-center overflow-hidden rounded-full border border-border/80 bg-surface-card/90 px-2 shadow-[0_10px_40px_rgba(15,23,42,0.14)] backdrop-blur-2xl">
+          {activeTab >= 0 && <SlidingIndicator index={activeTab} count={tabs.length} inset="1rem" className="inset-y-1.5 left-2 rounded-full bg-primary/10 shadow-none" />}
             {tabs.map(({ href, icon: Icon, label }) => {
               const active = pathname === href || pathname.startsWith(`${href}/`)
               return (
@@ -35,14 +40,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'min-h-[44px] min-w-0 flex-1 flex flex-col items-center justify-center gap-0.5 px-0.5 transition-colors',
-                    active
-                      ? 'text-primary dark:text-primary'
-                      : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400'
+                    'native-press relative z-10 min-h-[54px] min-w-0 flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl px-1 text-gray-600 transition-colors',
+                    active && 'text-primary'
                   )}
                 >
-                  <Icon size={19} strokeWidth={active ? 2.5 : 1.8} aria-hidden />
-                  <span className={cn('max-w-full truncate text-[9px] font-medium min-[380px]:text-[10px]', active ? 'text-primary' : '')}>{label}</span>
+                  <Icon size={19} strokeWidth={active ? 2.4 : 1.8} aria-hidden />
+                  <span className="whitespace-nowrap text-[10px] font-semibold">{label}</span>
                 </Link>
               )
             })}

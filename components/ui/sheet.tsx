@@ -1,5 +1,6 @@
 'use client'
 import React from 'react'
+import { createPortal } from 'react-dom'
 import { Button } from './button'
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
@@ -45,10 +46,10 @@ interface SheetProps {
 export function Sheet({ open, onClose, title, children }: SheetProps) {
   const panel = useDialogFocus(open, onClose)
   const titleId = React.useId()
-  if (!open) return null
-  return (
+  if (!open || typeof document === 'undefined') return null
+  return createPortal((
     <div className="fixed inset-0 z-[100] flex flex-col justify-end">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 animate-[fade-in_.2s_ease-out] bg-black/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
       <div
         ref={panel}
         role="dialog"
@@ -56,20 +57,20 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
         aria-labelledby={title ? titleId : undefined}
         aria-label={title ? undefined : 'Dialog'}
         tabIndex={-1}
-        className="relative bg-white dark:bg-gray-900 rounded-t-3xl sheet-enter max-h-[92vh] flex flex-col focus:outline-none"
+        className="relative flex max-h-[92dvh] flex-col rounded-t-3xl border-t border-border bg-surface-card text-gray-900 shadow-[0_-20px_70px_rgba(0,0,0,.18)] focus:outline-none sheet-enter"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="flex-shrink-0 px-4 sm:px-5 pt-4 pb-3 border-b border-border dark:border-gray-800 relative">
-          <div className="absolute left-1/2 -translate-x-1/2 top-2 w-10 h-1 bg-gray-300 dark:bg-gray-600 rounded-full" aria-hidden="true" />
+        <div className="relative flex-shrink-0 border-b border-border px-4 pb-3 pt-4 sm:px-5">
+          <div className="absolute left-1/2 -translate-x-1/2 top-2 w-10 h-1 bg-gray-400 rounded-full" aria-hidden="true" />
           <div className="flex items-center justify-between mt-2">
-            {title ? <h2 id={titleId} className="text-base font-semibold dark:text-white">{title}</h2> : <div />}
-            <button type="button" onClick={onClose} className="min-h-[44px] px-2 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">Close</button>
+            {title ? <h2 id={titleId} className="text-base font-semibold">{title}</h2> : <div />}
+          <button type="button" onClick={onClose} className="min-h-[44px] px-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">Close</button>
           </div>
         </div>
         <div className="overflow-y-auto flex-1 px-4 py-4 sm:px-5">{children}</div>
       </div>
     </div>
-  )
+  ), document.body)
 }
 
 interface ConfirmDialogProps {
@@ -89,7 +90,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', 
   return (
     <Sheet open={open} onClose={onCancel} title={title}>
       <div className="space-y-4 pb-2">
-        <div className="text-sm text-gray-600 dark:text-gray-300">{message}</div>
+        <div className="text-sm text-gray-600">{message}</div>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="grid grid-cols-2 gap-3">
           <Button variant="outline" onClick={onCancel} data-autofocus>Cancel</Button>

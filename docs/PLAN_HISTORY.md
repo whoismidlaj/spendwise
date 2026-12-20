@@ -1,0 +1,192 @@
+# Spendwise Planning History
+
+## 2026-12-20 — Product redesign plan created
+
+- Reframed Spendwise as a mobile-first monthly money cockpit.
+- Made Home, Payments, Accounts, and Income & savings the core information architecture.
+- Defined safe-to-spend, obligation occurrences, overdue handling, late data entry, debt clarity, and savings planning as the primary product model.
+- Added an “Ask Spendwise” AI plan using a server-side provider adapter, with Google AI Studio/Gemini as an initial provider option.
+- Established privacy, confirmation, and non-mutating AI guardrails.
+- Added a phased delivery roadmap and release gates.
+
+See [PRODUCT_REDESIGN_PLAN.md](./PRODUCT_REDESIGN_PLAN.md) for the current plan.
+See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and known gaps.
+
+## 2026-12-20 — UI style guide established
+
+- Added a dedicated style guide describing the current visual direction, color values in code, typography, sizing, buttons, tabs, dock, surfaces, motion, accessibility, and shared component ownership.
+- Marked conflicting/incomplete theme values as gaps to resolve instead of treating them as settled standards.
+- Linked the guide from the agent handoff and product redesign plan so future work has one visual reference.
+
+## 2026-12-20 — Visual consistency audit and handoff updated
+
+- Recorded the UI work that exists and separated it from incomplete visual work.
+- Documented observed theme and sizing inconsistencies, including low-contrast month selector text and the missing bottom-dock active-indicator transition rule.
+- Added a semantic-token consolidation plan, shared-control requirements, navigation specifications, route/theme screenshot matrix, contrast/sizing gates, and a staged component modularization approach.
+- Next: consolidate tokens and finish the navigation pill before reviewing every route in both themes.
+
+## 2026-12-20 — Mobile dock sizing clarified
+
+- Updated the visual specification: on phones, the dock should occupy nearly the full viewport width with even four-way spacing and complete labels; it must not shrink to a small content-width capsule.
+- Wider screens retain a centered pill with a comfortable maximum width.
+- First implementation task is now explicitly the mobile dock width, spacing, and sliding active indicator, followed by theme-token consolidation and route-by-route visual review.
+
+## 2026-12-20 — Product decisions confirmed
+
+- Kept four primary destinations: Home, Payments, Accounts, and Income; AI is a prominent action, not a permanent bottom-navigation destination.
+- Chose flexible expense tracking: planned obligations are explicit, while everyday spending may be captured through detailed expenses or account reconciliation when the user is busy.
+- Added multiple editable savings goals rather than a single savings target.
+- Chose user-configured AI providers with bring-your-own-key support, starting with Google AI Studio/Gemini through a provider adapter.
+
+## 2026-12-20 — First monthly cockpit slice implemented
+
+- Home now leads with “Safe to spend,” separates available balance from expected income and required commitments, and explains that daily expenses may be managed through account balances.
+- Payments now supports month navigation and All, Overdue, Due soon, and Paid filters.
+- Existing obligation, pay, undo, and backup behavior was preserved.
+- Verification: 41 automated tests passed, 1 existing test skipped, and TypeScript passed.
+
+## 2026-12-20 — Flexible tracking and savings goals added
+
+- Added a first-class savings-goal model, migration, API, and Income screen with multiple editable/deletable goals.
+- Kept account reconciliation as the light-tracking path for users who do not record every daily expense.
+- Updated the visual foundation toward an iOS-friendly system font stack, softer surfaces, calmer semantic colors, and larger touch-safe controls.
+- Verification: TypeScript passed, `git diff --check` passed, and the existing financial suite remained at 41 passed / 1 skipped.
+
+## 2026-12-20 — Semantic theme and dashboard consistency pass
+
+- Centralized light/dark semantic variables for surfaces, borders, text, accents, and status colors, and connected Tailwind shared colors to those variables.
+- Removed broad dark utility overrides that caused unrelated UI elements to inherit unintended colors.
+- Standardized shared tabs and payment filters around semantic surfaces and a sliding active indicator.
+- Extracted dashboard hero and quick-access sections into focused feature components and aligned their status colors with semantic roles.
+- Remaining work: route-by-route visual review in both themes, prioritizing pickers, drawer, settings, account forms, and phone dock overlap. This pass does not claim screenshot verification.
+
+## 2026-12-20 — Shared animated tabs requirement implemented
+
+- Added `SlidingTabs` as the reusable switcher/tab component, including keyboard navigation, optional count/detail labels, surface and inverse contrast tones, and the same moving indicator across tab groups.
+- Payment filters now use the shared component. The bottom navigation reuses its `SlidingIndicator` primitive and motion.
+- Fixed selected-label contrast on the white month-selector pill in the dark dashboard hero with the explicit inverse tone.
+- Added a persistent UI requirement to `AGENTS.md`: do not implement static or one-off tab backgrounds; maintain consistent animated selection and reduced-motion support.
+
+## 2026-12-20 — App-wide theme contrast audit follow-up
+
+- Replaced Tailwind semantic color values with RGB-channel tokens so opacity utilities on fills, borders, and focus rings resolve correctly in both themes.
+- Removed the dark-only near-black body override that bypassed the graphite canvas token.
+- Audited shared buttons, dashboard actions/notices/rows, account cards, forms, date/time pickers, settings, auth, and the bottom dock. Primary and destructive actions now use theme-aware foreground colors; status tints use semantic colors with matching contrast.
+- Verification: all 42 route accessibility/overflow checks passed across ten screens in light and dark modes at 320px phone and desktop widths, including sheet focus handling. The mobile recurring-payment add/pay/undo and lender-schedule flows passed after the sheet portal fix.
+
+## 2026-12-20 — Pill rounding unified
+
+- Changed the bottom dock and its sliding active indicator to fully rounded pills at mobile and desktop widths.
+- Applied the same pill shape to account-section and payment-filter switchers so they match the month switcher.
+
+## 2026-12-20 — Recurring and loan filters share animated switcher
+
+- Replaced the separate Active / Paused / Archived and Active / Completed button groups with `SlidingTabs`.
+- Removed the dock's separate transition rule so its indicator uses the exact same shared easing and duration as all switchers.
+- Switched the dashboard month selector from the compatibility wrapper to direct `SlidingTabs` usage, making every app switcher explicitly use the canonical component.
+
+## 2026-12-20 — Month and dock indicator motion verified
+
+- Preserved the current dashboard while the selected month plan refreshes and added an “Updating…” status, preventing the month switcher from unmounting before its indicator can slide.
+- Added a phone browser regression check proving the month and dock indicators keep their DOM nodes and change transform with the shared transition.
+- Verification: the targeted 320px phone browser check passed; TypeScript passed.
+
+## 2026-12-20 — Roadmap status reconciled with implementation
+
+- Updated the product plan and style guide to mark shared semantic themes, reusable sliding switchers, dock motion, and the 42-check route audit as implemented.
+- Replaced stale “build the dock/tokens” next steps with the outstanding screenshot review at 375, 393, and 430 CSS px and installed iPhone PWA states, in both themes.
+- Next after visual review: deliver the planned Ask Spendwise AI experience with user-selected provider and bring-your-own-key support, then continue route modularization and release gates.
+
+## 2026-12-20 — User-flow audit and late-payment catch-up improvement
+
+- Audited the real Home, Payments, Accounts, and Income journeys against the user's day-to-day needs. Recorded that the broader UX simplification is still in progress, including guided monthly planning and a clearer debt overview.
+- Payments now labels overdue actions as recording a missed payment, separates the original due date from the actual payment date, and offers “I already updated my account balance” to avoid deducting the same payment twice.
+- Added server support across recurring payments, card bills, and debt installments to record payment history without changing a reconciled account balance; the actual payment date is retained for recurring occurrences too.
+- Loans & debt now surfaces total principal, monthly EMI commitments, scheduled future repayments and known schedule interest, with the next installment date and amount on each loan row.
+- Next: simplify and validate the monthly planning and debt-understanding journeys, then complete the iPhone screenshot matrix.
+
+## 2026-12-20 — Monthly savings allocations added to the plan
+
+- Savings goals now have an editable monthly contribution with a database migration and API validation capped at the remaining goal amount.
+- The monthly forecast subtracts active goal allocations from safe-to-spend, capped when a goal is nearly complete.
+- Home now explains the arithmetic in a breakdown sheet, including starting balance, income, required payments, savings allocations, safety buffer, optional commitments excluded from the estimate, and the projected low balance.
+- Savings allocations are planning only; the app does not move money. The guided first-use monthly setup and user-data validation remain next.
+- Verification: Prisma client generation, TypeScript check, and `git diff --check` passed.
+
+## 2026-12-20 — Monthly plan actions prioritized
+
+- Replaced separate Home warnings with one ordered attention list for overdue payments, projected buffer shortfall, payments due within seven days, and unconfirmed past income.
+- Dashboard payment actions now open Payments with the matching status filter selected.
+- Extracted the savings-goal editor, progress summary, and goal rows into focused components while adding monthly contribution planning.
+- Follow-up: the guided first-use setup is recorded in the next entry; forecast validation remains open.
+
+## 2026-12-20 — First-use monthly setup guide
+
+- Added a small Home setup guide for a starting account balance and expected monthly income; it disappears once both exist.
+- Kept bills, EMIs, and savings goals as optional setup steps so a user is not blocked from using the plan when those do not apply.
+- Next: validate forecast numbers and simplify resolving uncertain income and required payments.
+
+## 2026-12-20 — Income confirmation and payment labels clarified
+
+- Past income now opens a review sheet for actual amount, receipt date, and deposit account. A balance-already-updated option prevents duplicate credits; skipping a payday stays separate.
+- Date selection supports a latest allowed date, and income receipts cannot be dated in the future from this flow.
+- Renamed the Payments status filter to “Upcoming” because it includes all unpaid occurrences in the selected month; Home keeps “due soon” for the seven-day window.
+- Next: validate the monthly forecast against realistic cases and clarify remaining required-payment actions.
+
+## 2026-12-20 — Monthly forecast scenarios validated
+
+- Added integration coverage for planned savings in safe-to-spend and the cap when a goal is nearly complete; also checked the next-month forecast uses the remaining capped allocation.
+- Validation covered required versus optional payments, late/unconfirmed income, received income, buffer, paid obligations, and month rollover through the existing liability/obligation integration suites.
+- Found and fixed a Home attention gap: a negative safe-to-spend caused by savings allocations could go unnoticed when projected liquid balance stayed above the buffer. It now creates a “Your plan needs more money” action.
+- Verification: 9 unit tests and 18 targeted integration tests passed; TypeScript and `git diff --check` passed.
+- Follow-up: debt progress is recorded in the next entry. Visual review with the user's actual data on iPhone widths remains open.
+
+
+## 2026-12-20 — Debt progress added to Home
+
+- Added a Home debt snapshot for principal outstanding, monthly scheduled debt payments, principal reduced in the selected month, and future interest where a schedule exists.
+- The summary uses shared loan calculations and separates active borrowed debt from receivables and completed debts; tapping through opens full loan details.
+- Verification: debt aggregation unit coverage and Plan API integration assertions pass alongside the monthly-planning suites.
+- Next: review the running app against the user's actual data and continue the iPhone visual matrix.
+
+## 2026-12-20 — iPhone-width visual review
+
+- Captured the first-use Home screen at 375, 393, and 430 CSS px in light and dark themes using a temporary empty account; no account data was read or changed.
+- Confirmed the month selector, safe-to-spend figures, setup guide, empty states, and floating pill dock remain legible and fit at these widths. The automated route audit covers 320px and desktop; the two sizes complement that coverage.
+- This is browser emulation only. An installed iPhone PWA pass for real safe areas, keyboard, background/return, sheets, and drawer is still open; populated account-specific forecast screenshots are also open.
+- The first phone motion test in the latest browser run timed out during sign-in, while its desktop counterpart and the other 25 checks passed. The test server/browser auth harness needs a clean rerun before claiming the phone animation check is green.
+- A clean phone rerun exposed a literal-glob URL assertion in the sign-in helper; switching to a route regex fixed it, and the 320px phone month/dock indicator test now passes.
+- Follow-up: Ask Spendwise's first provider/chat slice is recorded in the next entry.
+
+## 2026-12-20 — Ask Spendwise first provider slice
+
+- Added user-managed Gemini and OpenAI provider settings with editable model IDs, encrypted key storage (AES-256-GCM), and server-only provider requests. Added `AI_KEY_ENCRYPTION_SECRET` with a documented stable-secret requirement and `NEXTAUTH_SECRET` fallback.
+- Added a read-only chat endpoint that sends a limited current-month snapshot and recent in-session messages only to the selected provider. Messages are not persisted, provider keys are not exported in backups, and the model cannot mutate financial records.
+- Added the mobile chat screen, prompt suggestions, provider setup/remove flow, privacy copy, and a Home entry point. The floating dock does not falsely select Plan on chat/settings routes.
+- Verification so far: Prisma migration applied locally; TypeScript passed; 11 unit tests and 18 planning/liability integration tests passed; temporary-account browser smoke confirmed provider selection, encrypted key round-trip/redaction, delete, and missing-key response. Real provider API calls require a user-owned key and remain unverified.
+- Browser matrix: 58 of 60 checks passed, including phone/desktop navigation, sliding indicators, theme contrast/accessibility and finance flows. The two failures were test-harness issues: a removed `path` import and a URL glob used as a literal. Restored the import and changed the login assertion to a route regex; the phone motion check and restore flow then passed on their targeted reruns.
+- Added `/ask` and `/settings/ai` to the 320px/desktop light/dark accessibility/overflow audit. Both new chat setup flows passed on phone and desktop, including provider switching, missing-key behavior, key redaction, and removal via a temporary account.
+- Follow-up verification: the complete 72-case Playwright suite passed on 2026-12-20. It covered phone and desktop navigation, shared sliding indicators, payment and lender-schedule flows, backup restore, Ask Spendwise setup, all twelve route/section destinations for overflow and light/dark accessibility, sheet keyboard behavior, and icon names.
+- Settings modularization completed for this pass: AI provider entry, profile/password forms, backup/restore, and destructive data clearing now live in `components/settings/`; the route owns profile/password requests and passes refresh callbacks to data sections. TypeScript and whitespace checks pass; a focused phone run passed backup restore plus all four Settings/AI-settings light/dark accessibility and overflow checks.
+- Remaining verification needs the user's real environment: a user-owned Gemini/OpenAI key for live provider calls, populated financial data for forecast review, and an installed iPhone 17 PWA for safe areas, keyboard, drawer/sheets, and resume behavior.
+- Next implementation: extract the Loans & debt form/detail/list composition into focused feature components. Preserve API and interaction behavior; then capture populated-data visual states and complete release gates.
+
+## 2026-12-20 — Loans & debt component split
+
+- Split the feature into `components/accounts/loans/LoanForm.tsx`, `LoanDetail.tsx`, `LoanCard.tsx`, and shared debt types/helpers. `components/accounts/LoansPanel.tsx` now owns loading, filtering, aggregate totals, and coordinating sheets.
+- Preserved the generated/lender schedule, catch-up, payment, undo, delete, and summary behaviors.
+- Verification: TypeScript, `git diff --check`, and all 11 unit tests passed. The lender-schedule payment flow passed in phone and desktop browser projects (2/2).
+- Next: review a populated monthly plan, inspect the installed iPhone 17 PWA, and make live AI provider calls when the user-owned key is available; then close remaining release gates.
+
+## 2026-12-20 — Populated monthly-plan browser review
+
+- Built two disposable sample accounts with balances, expected salary, recurring required and optional payments, savings goals, and a loan. Captured the 393px Home view in light and dark; deleted each sample account after capture. No user financial record was changed.
+- Found that older overdue rows filled the “Coming up” list, hiding upcoming income and dues. Found that optional payments appeared as ₹0 because their reserved amount was used as their displayed amount. Extracted `DashboardUpcoming` to show upcoming items and their actual amounts, with clear labels for optional and minimum-only reservations. Overdue items remain in the attention action and Payments.
+- Found a positive “Safe to spend” label when the dated forecast dropped below the safety buffer before income arrived. The hero now calls this a monthly plan remainder and explains the payment-timing gap; the calculation sheet uses the same label.
+- Re-reviewed the populated Home screen at 393px in both themes after the upcoming-list fix. The optional ₹499 payment and salary appeared with readable labels and amounts. TypeScript and whitespace checks passed after the changes.
+- Remaining: compare the forecast with the user's actual records, test the installed iPhone 17 PWA, and verify live AI responses using a user-owned provider key. Browser emulation cannot establish physical-device behavior.
+
+## 2026-12-20 — Browser permission error investigation
+
+- A locally running development server logged repeated browser exceptions reading `correspondingUseElement` and `nodeType` while sign-in and dashboard HTTP requests still completed. These property names occur in React's event-target handling, and the same Firefox error is documented for Bitwarden's injected inline autofill elements. This points to a browser extension interaction; the user's browser and extension state have not yet been confirmed.
+- No app-wide event interception was added because it could disrupt legitimate controls. Reproduce in a clean browser profile or with the password manager's inline autofill menu disabled before changing application behavior.

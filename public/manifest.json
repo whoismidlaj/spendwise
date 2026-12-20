@@ -4,8 +4,8 @@
   "description": "Personal Finance Tracker",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#f7f6f2",
-  "theme_color": "#01696f",
+  "background_color": "#f4f7f8",
+  "theme_color": "#111719",
   "orientation": "portrait",
   "icons": [
     {

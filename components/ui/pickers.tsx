@@ -9,6 +9,8 @@ interface DatePickerProps {
   id?: string
   label?: string
   value?: string
+  min?: string
+  max?: string
   onChange?: (e: any) => void
   onBlur?: (e: any) => void
   name?: string
@@ -30,7 +32,7 @@ function PickerDialog({ title, onClose, children }: { title: string; onClose: ()
   return createPortal(
     <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" role="presentation">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={title} className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[360px] overflow-hidden rounded-3xl border border-border bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900">
+      <div role="dialog" aria-modal="true" aria-label={title} className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[360px] overflow-hidden rounded-3xl border border-border bg-surface-card shadow-2xl">
         {children}
       </div>
     </div>,
@@ -49,7 +51,7 @@ function pickerChange(onChange: DatePickerProps['onChange'], name: string | unde
 }
 
 export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function DatePicker(
-  { id, label, value, onChange, onBlur, name, error, required, className, ...props }, ref
+  { id, label, value, min, max, onChange, onBlur, name, error, required, className, ...props }, ref
 ) {
   const autoId = React.useId()
   const buttonId = id ?? autoId
@@ -97,6 +99,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
 
   const commitDate = (selectedDate: string) => {
     if (required && !selectedDate) return
+    if (selectedDate && ((min && selectedDate < min) || (max && selectedDate > max))) return
     setDateVal(selectedDate)
     setIsOpen(false)
     pickerChange(onChange, name, selectedDate)
@@ -121,7 +124,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
 
   return (
     <div className="flex flex-col gap-1 relative w-full">
-      {label && <label htmlFor={buttonId} className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</label>}
+      {label && <label htmlFor={buttonId} className="text-sm font-medium text-gray-700">{label}</label>}
       
       <input
         ref={setRefs}
@@ -129,6 +132,8 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
         name={name}
         className="sr-only"
         value={dateVal}
+        min={min}
+        max={max}
         onChange={onChange}
         onBlur={onBlur}
         required={required}
@@ -142,27 +147,27 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         className={cn(
-          'flex items-center justify-between px-3 py-2.5 rounded-xl border border-border dark:border-gray-700 bg-white dark:bg-gray-800',
-          'text-gray-900 dark:text-white text-left text-sm min-h-[44px] w-full',
+          'flex items-center justify-between px-3 py-2.5 rounded-xl border border-border bg-surface-raised',
+          'text-gray-900 text-left text-sm min-h-[44px] w-full',
           'focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors',
           error && 'border-danger',
           className
         )}
       >
-        <span className={cn(!dateVal && 'text-gray-400 dark:text-gray-500')}>{displayDate()}</span>
+        <span className={cn(!dateVal && 'text-gray-400')}>{displayDate()}</span>
         <CalendarIcon className="w-4.5 h-4.5 text-gray-400" />
       </button>
 
       {isOpen && <PickerDialog title="Choose date" onClose={() => setIsOpen(false)}>
-        <div className="border-b border-border px-5 pb-4 pt-5 dark:border-gray-800">
+        <div className="border-b border-border px-5 pb-4 pt-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Choose date</p>
-          <p className="mt-1 text-xl font-semibold dark:text-white">{draftDate ? (() => { const [y, m, d] = draftDate.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' }) })() : 'No date selected'}</p>
+          <p className="mt-1 text-xl font-semibold text-gray-900">{draftDate ? (() => { const [y, m, d] = draftDate.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' }) })() : 'No date selected'}</p>
         </div>
         <div className="p-4">
           <div className="mb-3 flex items-center justify-between">
-            <button type="button" onClick={prevMonth} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-offset dark:hover:bg-gray-800" aria-label="Previous month"><ChevronLeft size={20} /></button>
-            <span className="text-sm font-semibold dark:text-white">{monthNames[month]} {year}</span>
-            <button type="button" onClick={nextMonth} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-offset dark:hover:bg-gray-800" aria-label="Next month"><ChevronRight size={20} /></button>
+            <button type="button" onClick={prevMonth} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-offset" aria-label="Previous month"><ChevronLeft size={20} /></button>
+            <span className="text-sm font-semibold text-gray-900">{monthNames[month]} {year}</span>
+            <button type="button" onClick={nextMonth} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-offset" aria-label="Next month"><ChevronRight size={20} /></button>
           </div>
           <div className="mb-1 grid grid-cols-7 text-center">
             {weekdays.map(day => <span key={day} className="py-1 text-[11px] font-semibold text-gray-400">{day}</span>)}
@@ -172,15 +177,16 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
               if (day === null) return <div key={`empty-${index}`} className="h-10 w-10" />
               const candidate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
               const selected = draftDate === candidate
-              return <button key={candidate} type="button" onClick={() => setDraftDate(candidate)} aria-pressed={selected} className={cn('flex h-10 w-10 items-center justify-center rounded-full text-sm transition-colors', selected ? 'bg-primary font-semibold text-white' : 'hover:bg-surface-offset dark:text-white dark:hover:bg-gray-800')}>{day}</button>
+              const unavailable = Boolean((min && candidate < min) || (max && candidate > max))
+              return <button key={candidate} type="button" onClick={() => setDraftDate(candidate)} aria-pressed={selected} disabled={unavailable} className={cn('flex h-10 w-10 items-center justify-center rounded-full text-sm transition-colors disabled:pointer-events-none disabled:text-gray-300 dark:disabled:text-gray-600', selected ? 'bg-primary font-semibold text-[var(--on-accent)]' : 'text-gray-900 hover:bg-surface-offset')}>{day}</button>
             })}
           </div>
         </div>
-        <div className="flex items-center justify-end gap-1 border-t border-border px-3 py-3 dark:border-gray-800">
+        <div className="flex items-center justify-end gap-1 border-t border-border px-3 py-3">
           {!required && dateVal && <button type="button" onClick={() => commitDate('')} className="mr-auto min-h-11 rounded-xl px-3 text-sm font-semibold text-danger">Clear</button>}
           <button type="button" onClick={() => { const today = new Date(); const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`; setDraftDate(todayValue); setCurrentDate(today) }} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-primary">Today</button>
           <button type="button" onClick={() => setIsOpen(false)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-gray-500">Cancel</button>
-          <button type="button" onClick={() => commitDate(draftDate)} disabled={!draftDate} className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:opacity-40">Done</button>
+          <button type="button" onClick={() => commitDate(draftDate)} disabled={!draftDate} className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--on-accent)] disabled:opacity-40">Done</button>
         </div>
       </PickerDialog>}
       {error && <p className="text-xs text-danger mt-0.5">{error}</p>}
@@ -244,19 +250,19 @@ export function TimePicker({ label, value, onChange, name, error, className }: T
   }
 
   return <div className="flex w-full flex-col gap-1">
-    {label && <label htmlFor={buttonId} className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</label>}
+    {label && <label htmlFor={buttonId} className="text-sm font-medium text-gray-700">{label}</label>}
     <input type="hidden" name={name} value={value} />
-    <button id={buttonId} type="button" onClick={openPicker} aria-haspopup="dialog" aria-expanded={isOpen} className={cn('flex min-h-[44px] w-full items-center justify-between rounded-xl border border-border bg-white px-3 py-2.5 text-left text-sm text-gray-900 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-gray-700 dark:bg-gray-800 dark:text-white', error && 'border-danger', className)}>
+    <button id={buttonId} type="button" onClick={openPicker} aria-haspopup="dialog" aria-expanded={isOpen} className={cn('flex min-h-[44px] w-full items-center justify-between rounded-xl border border-border bg-surface-card px-3 py-2.5 text-left text-sm text-gray-900 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30', error && 'border-danger', className)}>
       <span>{displayTime(value)}</span><Clock3 size={18} className="text-gray-400" />
     </button>
     {isOpen && <PickerDialog title="Choose time" onClose={() => setIsOpen(false)}>
-      <div className="border-b border-border px-5 pb-4 pt-5 dark:border-gray-800"><p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Choose time</p><p className="mt-1 text-3xl font-semibold tabular-nums dark:text-white">{hour}:{String(minute).padStart(2, '0')} <span className="text-xl text-gray-500">{period}</span></p></div>
+      <div className="border-b border-border px-5 pb-4 pt-5"><p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Choose time</p><p className="mt-1 text-3xl font-semibold tabular-nums text-gray-900">{hour}:{String(minute).padStart(2, '0')} <span className="text-xl text-gray-500">{period}</span></p></div>
       <div className="grid grid-cols-[1fr_1fr_72px] gap-2 p-4">
-        <div><p className="mb-1 text-center text-[11px] font-semibold uppercase text-gray-400">Hour</p><div ref={hourList} className="scrollbar-hide h-56 snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-xl bg-surface-offset p-1 dark:bg-gray-800">{Array.from({ length: 12 }, (_, index) => index + 1).map(item => <button key={item} type="button" role="option" aria-selected={hour === item} onClick={() => setHour(item)} className={cn('flex h-11 w-full snap-center items-center justify-center rounded-lg text-sm tabular-nums', hour === item ? 'bg-white font-bold text-primary shadow-sm dark:bg-gray-700' : 'text-gray-500')}>{String(item).padStart(2, '0')}</button>)}</div></div>
-        <div><p className="mb-1 text-center text-[11px] font-semibold uppercase text-gray-400">Minute</p><div ref={minuteList} className="scrollbar-hide h-56 snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-xl bg-surface-offset p-1 dark:bg-gray-800">{Array.from({ length: 60 }, (_, item) => item).map(item => <button key={item} type="button" role="option" aria-selected={minute === item} onClick={() => setMinute(item)} className={cn('flex h-11 w-full snap-center items-center justify-center rounded-lg text-sm tabular-nums', minute === item ? 'bg-white font-bold text-primary shadow-sm dark:bg-gray-700' : 'text-gray-500')}>{String(item).padStart(2, '0')}</button>)}</div></div>
-        <div><p className="mb-1 text-center text-[11px] font-semibold uppercase text-gray-400">Period</p><div className="space-y-2 rounded-xl bg-surface-offset p-1 dark:bg-gray-800">{(['AM', 'PM'] as const).map(item => <button key={item} type="button" onClick={() => setPeriod(item)} className={cn('flex h-11 w-full items-center justify-center rounded-lg text-xs font-semibold', period === item ? 'bg-white text-primary shadow-sm dark:bg-gray-700' : 'text-gray-500')}>{item}</button>)}</div></div>
+        <div><p className="mb-1 text-center text-[11px] font-semibold uppercase text-gray-400">Hour</p><div ref={hourList} className="scrollbar-hide h-56 snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-xl bg-surface-offset p-1">{Array.from({ length: 12 }, (_, index) => index + 1).map(item => <button key={item} type="button" role="option" aria-selected={hour === item} onClick={() => setHour(item)} className={cn('flex h-11 w-full snap-center items-center justify-center rounded-lg text-sm tabular-nums', hour === item ? 'bg-surface-card font-bold text-primary shadow-sm' : 'text-gray-500')}>{String(item).padStart(2, '0')}</button>)}</div></div>
+        <div><p className="mb-1 text-center text-[11px] font-semibold uppercase text-gray-400">Minute</p><div ref={minuteList} className="scrollbar-hide h-56 snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-xl bg-surface-offset p-1">{Array.from({ length: 60 }, (_, item) => item).map(item => <button key={item} type="button" role="option" aria-selected={minute === item} onClick={() => setMinute(item)} className={cn('flex h-11 w-full snap-center items-center justify-center rounded-lg text-sm tabular-nums', minute === item ? 'bg-surface-card font-bold text-primary shadow-sm' : 'text-gray-500')}>{String(item).padStart(2, '0')}</button>)}</div></div>
+        <div><p className="mb-1 text-center text-[11px] font-semibold uppercase text-gray-400">Period</p><div className="space-y-2 rounded-xl bg-surface-offset p-1">{(['AM', 'PM'] as const).map(item => <button key={item} type="button" onClick={() => setPeriod(item)} className={cn('flex h-11 w-full items-center justify-center rounded-lg text-xs font-semibold', period === item ? 'bg-surface-card text-primary shadow-sm' : 'text-gray-500')}>{item}</button>)}</div></div>
       </div>
-      <div className="flex justify-end gap-2 border-t border-border px-4 py-3 dark:border-gray-800"><button type="button" onClick={() => setIsOpen(false)} className="min-h-11 rounded-xl px-4 text-sm font-semibold text-gray-500">Cancel</button><button type="button" onClick={commitTime} className="min-h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-white">Done</button></div>
+      <div className="flex justify-end gap-2 border-t border-border px-4 py-3"><button type="button" onClick={() => setIsOpen(false)} className="min-h-11 rounded-xl px-4 text-sm font-semibold text-gray-600">Cancel</button><button type="button" onClick={commitTime} className="min-h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-[var(--on-accent)]">Done</button></div>
     </PickerDialog>}
     {error && <p className="mt-0.5 text-xs text-danger">{error}</p>}
   </div>

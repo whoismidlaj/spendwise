@@ -59,8 +59,8 @@ function CreditCardForm({ onSuccess, initial }: { onSuccess: () => void; initial
       <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2"><Input label="Total limit" type="number" min="0" step="0.01" value={form.totalLimit} onChange={field('totalLimit')} required /><Input label="Amount used" type="number" min="0" step="0.01" value={form.usedLimit} onChange={field('usedLimit')} /></div>
       <Input label="Payment due day" type="number" min="1" max="31" value={form.dueDate} onChange={field('dueDate')} placeholder="e.g. 15" required />
       <p className="text-xs text-gray-500">You can update the current bill amount after your next statement arrives.</p>
-      <button type="button" aria-expanded={showBillDetails} onClick={() => setShowBillDetails(value => !value)} className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-surface-offset px-3 text-left text-sm font-semibold dark:bg-gray-800"><span>{showBillDetails ? 'Hide bill details' : 'Add bill details (optional)'}</span><span aria-hidden className="text-lg font-normal text-gray-400">{showBillDetails ? '−' : '+'}</span></button>
-      {showBillDetails && <div className="space-y-4 rounded-xl border border-border p-3 dark:border-gray-700">
+      <button type="button" aria-expanded={showBillDetails} onClick={() => setShowBillDetails(value => !value)} className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-surface-offset px-3 text-left text-sm font-semibold"><span>{showBillDetails ? 'Hide bill details' : 'Add bill details (optional)'}</span><span aria-hidden className="text-lg font-normal text-gray-400">{showBillDetails ? '−' : '+'}</span></button>
+      {showBillDetails && <div className="space-y-4 rounded-xl border border-border p-3">
         <Input label="Expected bill amount" type="number" min="0" step="0.01" value={form.expectedDue} onChange={field('expectedDue')} placeholder="Automatic from amount used" />
         <Input label="Actual bill remaining" type="number" min="0" step="0.01" value={form.dueAmount} onChange={field('dueAmount')} />
         <Input label="Minimum due" type="number" min="0" step="0.01" value={form.minimumDue} onChange={field('minimumDue')} />
@@ -121,19 +121,19 @@ export function CardsPanel() {
                 <InstitutionLogo institution={card.institution} size={36} />
                 <div className="min-w-0">
                   <div className="mb-1 flex min-w-0 items-center gap-1.5">
-                    <p className="truncate text-xs text-gray-500 dark:text-gray-400">{card.bank}</p>
-                    <Badge className="shrink-0 bg-surface-offset px-1.5 py-0.5 text-[9px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">{card.type === 'PAYLATER' ? 'Pay later' : 'Credit card'}</Badge>
+              <p className="truncate text-xs text-gray-500">{card.bank}</p>
+                    <Badge className="shrink-0 bg-surface-offset px-1.5 py-0.5 text-[9px] font-medium text-gray-600">{card.type === 'PAYLATER' ? 'Pay later' : 'Credit card'}</Badge>
                   </div>
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <p className="truncate font-semibold dark:text-white">{card.name}</p>
+                    <p className="truncate font-semibold text-gray-900">{card.name}</p>
                     {overdue && <Badge className="bg-danger/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-danger">Overdue</Badge>}
                     {card.usedLimit > card.totalLimit && <Badge className="bg-warning/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-warning">Over limit</Badge>}
                   </div>
                 </div>
               </div>
               <div className="flex shrink-0 gap-0.5">
-                <button type="button" aria-label={`Edit ${card.name}`} onClick={() => setSheet({ edit: card })} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-offset dark:hover:bg-gray-800"><Edit2 size={14} className="text-gray-400" aria-hidden /></button>
-                <button type="button" aria-label={`Delete ${card.name}`} onClick={() => setDeleting(card)} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-offset dark:hover:bg-gray-800"><Trash2 size={14} className="text-danger" aria-hidden /></button>
+                <button type="button" aria-label={`Edit ${card.name}`} onClick={() => setSheet({ edit: card })} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-offset"><Edit2 size={14} className="text-gray-400" aria-hidden /></button>
+                <button type="button" aria-label={`Delete ${card.name}`} onClick={() => setDeleting(card)} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-offset"><Trash2 size={14} className="text-danger" aria-hidden /></button>
               </div>
             </div>
             <div className="mb-3 flex flex-wrap gap-2">
@@ -144,10 +144,10 @@ export function CardsPanel() {
             <ProgressBar value={card.usedLimit} max={card.totalLimit} className="mb-3" />
             <dl className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
               {[['Used', card.usedLimit, ''], ['Available', card.totalLimit - card.usedLimit, 'text-success'], ['Statement due', card.dueAmount, 'text-danger'], ['Minimum due', card.minimumDue, 'text-danger']].map(([label, value, tone]) => (
-                <div key={label as string}><dt className="text-xs text-gray-400">{label}</dt><dd className={`whitespace-nowrap text-sm font-semibold tabular-nums dark:text-white ${tone}`}>{formatCurrency(value as number)}</dd></div>
+                <div key={label as string}><dt className="text-xs text-gray-400">{label}</dt><dd className={`whitespace-nowrap text-sm font-semibold tabular-nums text-gray-900 ${tone}`}>{formatCurrency(value as number)}</dd></div>
               ))}
             </dl>
-            <p className="mt-3 text-sm dark:text-gray-200">Expected due: {formatCurrency(card.expectedDue ?? Math.max(0, card.usedLimit))} <span className="text-xs text-gray-400">({card.expectedDue === null ? 'from usage' : 'manual estimate'})</span></p>
+            <p className="mt-3 text-sm text-gray-700">Expected due: {formatCurrency(card.expectedDue ?? Math.max(0, card.usedLimit))} <span className="text-xs text-gray-400">({card.expectedDue === null ? 'from usage' : 'manual estimate'})</span></p>
             {card.billDueDate && <p className="text-xs text-gray-400">Current bill due: {new Date(card.billDueDate).toLocaleDateString('en-IN')}</p>}
             <p className="mt-2 text-center text-xs text-gray-400">Due on the {card.dueDate}th · statement on the {card.statementDate}th</p>
           </Card>
@@ -157,7 +157,7 @@ export function CardsPanel() {
       <Sheet open={Boolean(reconcile)} onClose={() => setReconcile(null)} title={`Adjust ${reconcile?.name ?? ''} usage`}>{reconcile && <ReconcileForm target={reconcile} onSuccess={() => { setReconcile(null); load() }} onCancel={() => setReconcile(null)} />}</Sheet>
       <Sheet open={Boolean(sheet)} onClose={() => setSheet(null)} title={sheet?.edit ? 'Edit card' : 'Add card or pay later'}>{sheet && <CreditCardForm initial={sheet.edit} onSuccess={() => { setSheet(null); load() }} />}</Sheet>
       <Sheet open={Boolean(history)} onClose={() => setHistory(null)} title={`${history?.card.name ?? ''} statements`}>
-        {history && (history.bills.length === 0 ? <p className="pb-4 text-sm text-gray-500">Statement cycles appear here once a payment is recorded.</p> : <ul className="divide-y divide-border pb-4 dark:divide-gray-800">
+        {history && (history.bills.length === 0 ? <p className="pb-4 text-sm text-gray-500">Statement cycles appear here once a payment is recorded.</p> : <ul className="divide-y divide-border pb-4">
           {history.bills.map(bill => <li key={bill.id} className="flex items-center justify-between gap-3 py-3 text-sm"><div><p className="font-semibold">Due {new Date(bill.dueDate).toLocaleDateString('en-IN')}</p><p className="text-xs text-gray-500">Statement {formatCurrency(bill.statementAmount)} · minimum {formatCurrency(bill.minimumDue)}</p></div><div className="text-right"><p className="font-bold tabular-nums">{formatCurrency(bill.paidAmount)}</p><p className="text-xs text-gray-500">{bill.paidAt ? 'Paid in full' : bill.paidAmount > 0 ? 'Partly paid' : 'Unpaid'}</p></div></li>)}
         </ul>)}
       </Sheet>

@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import React, { InputHTMLAttributes, SelectHTMLAttributes, forwardRef } from 'react'
 import { ChevronDown } from 'lucide-react'
 
-const fieldClass = 'px-3 py-2.5 rounded-xl border border-border dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors'
+const fieldClass = 'min-h-11 px-3 py-2.5 rounded-xl border border-border bg-surface-raised text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors'
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string
@@ -17,7 +17,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const inputId = id ?? autoId
   return (
     <div className="flex flex-col gap-1">
-      {label && <label htmlFor={inputId} className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</label>}
+      {label && <label htmlFor={inputId} className="text-sm font-medium text-gray-700">{label}</label>}
       <input
         ref={ref}
         id={inputId}
@@ -44,7 +44,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   const selectId = id ?? autoId
   return (
     <div className="relative flex w-full flex-col gap-1">
-      {label && <label htmlFor={selectId} className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</label>}
+      {label && <label htmlFor={selectId} className="text-sm font-medium text-gray-700">{label}</label>}
       <div className="relative">
         <select
           ref={ref}

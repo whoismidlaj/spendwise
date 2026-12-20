@@ -11,6 +11,7 @@ const paymentSchema = z.object({
   accountId: z.string().optional(),
   paidDate: z.string().date().optional(),
   installmentNumber: z.number().int().positive().optional(),
+  balanceAlreadyUpdated: z.boolean().optional(),
 })
 
 const cents = (value: number) => Math.round(value * 100)
@@ -22,7 +23,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const parsed = paymentSchema.safeParse(await req.json())
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
-    const { amount, accountId } = parsed.data
+    const { amount } = parsed.data
+    const accountId = parsed.data.balanceAlreadyUpdated ? undefined : parsed.data.accountId
     const paidDate = parsed.data.paidDate ? new Date(parsed.data.paidDate) : new Date()
     const result = await atomic(async tx => {
       const record = await tx.debt.findFirst({ where: { id, userId: session.user.id, isActive: true }, include: { payments: true } })

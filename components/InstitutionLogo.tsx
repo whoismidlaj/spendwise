@@ -12,5 +12,5 @@ export function InstitutionLogo({ institution, size = 40 }: { institution?: stri
       <img src={details.logoUrl} alt={`${details.label} logo`} className="h-full w-full object-contain" loading="lazy" />
     </span>
   )
-  return <span aria-label="Other institution" style={style} className="flex items-center justify-center rounded-xl bg-gray-100 text-gray-500 dark:bg-gray-800"><Landmark size={size * 0.45} /></span>
+  return <span aria-label="Other institution" style={style} className="flex items-center justify-center rounded-xl bg-surface-offset text-gray-600"><Landmark size={size * 0.45} /></span>
 }

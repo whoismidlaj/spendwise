@@ -5,7 +5,7 @@ import { toJson } from '@/lib/prisma'
 import { atomic, PaymentError } from '@/lib/payments'
 import { z } from 'zod'
 
-const paySchema = z.object({ dueDate: z.string().date(), amount: z.number().finite().positive(), accountId: z.string().optional() })
+const paySchema = z.object({ dueDate: z.string().date(), amount: z.number().finite().positive(), accountId: z.string().optional(), paidDate: z.string().date().optional(), balanceAlreadyUpdated: z.boolean().optional() })
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions)
@@ -19,17 +19,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const plan = await tx.paymentPlan.findFirst({ where: { id, userId: session.user.id, isActive: true } })
       if (!plan) throw new PaymentError('Payment plan not found', 404)
       if (Number(plan.amount) !== data.amount) throw new PaymentError('Record the full planned amount. Use a card, loan, or debt record when you need partial-payment tracking.')
-      const accountId = data.accountId || plan.accountId
-      if (!accountId) throw new PaymentError('Choose the account used for this payment')
-      if (!await tx.account.findFirst({ where: { id: accountId, userId: session.user.id, isActive: true } })) throw new PaymentError('Payment account not found', 404)
+      const accountId = data.balanceAlreadyUpdated ? null : data.accountId || plan.accountId
+      if (!accountId && !data.balanceAlreadyUpdated) throw new PaymentError('Choose the account used for this payment')
+      if (accountId && !await tx.account.findFirst({ where: { id: accountId, userId: session.user.id, isActive: true } })) throw new PaymentError('Payment account not found', 404)
       const dueDate = new Date(`${data.dueDate}T12:00:00`)
+      const paidAt = data.paidDate ? new Date(`${data.paidDate}T12:00:00`) : new Date()
       const existing = await tx.paymentPlanOccurrence.findUnique({ where: { paymentPlanId_dueDate: { paymentPlanId: id, dueDate } } })
       if (existing?.paidAt) throw new PaymentError('This scheduled payment is already recorded')
-      await tx.account.update({ where: { id: accountId }, data: { balance: { decrement: data.amount } } })
-      const ledger = await tx.transaction.create({ data: { userId: session.user.id, accountId, type: 'EXPENSE', amount: data.amount, name: `Planned payment: ${plan.name}`, date: new Date(), managedPayment: true } })
+      let transactionId: string | null = null
+      if (accountId) {
+        await tx.account.update({ where: { id: accountId }, data: { balance: { decrement: data.amount } } })
+        const ledger = await tx.transaction.create({ data: { userId: session.user.id, accountId, type: 'EXPENSE', amount: data.amount, name: `Planned payment: ${plan.name}`, date: paidAt, managedPayment: true } })
+        transactionId = ledger.id
+      }
       const payment = existing
-        ? await tx.paymentPlanOccurrence.update({ where: { id: existing.id }, data: { amount: data.amount, paidAt: new Date(), accountId, transactionId: ledger.id } })
-        : await tx.paymentPlanOccurrence.create({ data: { paymentPlanId: id, dueDate, amount: data.amount, paidAt: new Date(), accountId, transactionId: ledger.id } })
+        ? await tx.paymentPlanOccurrence.update({ where: { id: existing.id }, data: { amount: data.amount, paidAt, accountId, transactionId } })
+        : await tx.paymentPlanOccurrence.create({ data: { paymentPlanId: id, dueDate, amount: data.amount, paidAt, accountId, transactionId } })
       return payment
     })
     return NextResponse.json(toJson(result))

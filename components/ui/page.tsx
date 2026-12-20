@@ -2,19 +2,21 @@ import React from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card } from './display'
+import { SlidingTabs } from './SlidingTabs'
 
 // One page rhythm for every screen: width, gutters and vertical spacing.
 export function PageContainer({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('mx-auto max-w-3xl space-y-4 px-3 py-3 sm:px-4 sm:py-4', className)}>{children}</div>
+  return <div className={cn('mx-auto max-w-3xl space-y-5 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6', className)}>{children}</div>
 }
 
 export function SummaryCard({ label, value, detail, children }: { label: string; value: React.ReactNode; detail?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <Card className="bg-gradient-to-br from-primary to-primary-hover p-4 text-white sm:p-5">
-      <p className="text-sm text-white/75">{label}</p>
-      <p className="mt-1 whitespace-nowrap text-3xl font-bold tabular-nums">{value}</p>
-      {detail && <p className="mt-2 text-xs text-white/70">{detail}</p>}
-      {children && <div className="mt-4 border-t border-white/20 pt-4">{children}</div>}
+    <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-[#115e59] via-[#0f766e] to-[#0e7490] p-5 text-white shadow-[0_18px_40px_rgba(15,118,110,0.20)] sm:p-6">
+      <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
+      <p className="relative text-sm font-medium text-white/75">{label}</p>
+      <p className="relative mt-2 whitespace-nowrap text-[2.1rem] font-semibold tracking-tight tabular-nums sm:text-5xl">{value}</p>
+      {detail && <p className="relative mt-2 max-w-prose text-xs leading-5 text-white/75">{detail}</p>}
+      {children && <div className="relative mt-5 border-t border-white/15 pt-4">{children}</div>}
     </Card>
   )
 }
@@ -29,7 +31,7 @@ export function SectionHeader({ title, description, action }: { title: string; d
 }
 
 export function RecordList({ children, label }: { children: React.ReactNode; label?: string }) {
-  return <Card className="overflow-hidden"><ul aria-label={label} className="divide-y divide-border dark:divide-gray-800">{children}</ul></Card>
+  return <Card className="overflow-hidden"><ul aria-label={label} className="divide-y divide-border">{children}</ul></Card>
 }
 
 interface RecordRowProps {
@@ -73,7 +75,7 @@ export function InlineError({ message }: { message?: string }) {
 
 export function FormSection({ title, description, children }: { title?: string; description?: string; children: React.ReactNode }) {
   return (
-    <fieldset className="space-y-3 rounded-xl border border-border p-3 dark:border-gray-700">
+    <fieldset className="space-y-3 rounded-xl border border-border p-3">
       {title && <legend className="px-1 text-sm font-semibold">{title}</legend>}
       {description && <p className="text-xs text-gray-500">{description}</p>}
       {children}
@@ -83,35 +85,12 @@ export function FormSection({ title, description, children }: { title?: string; 
 
 export interface SectionTab { id: string; label: string }
 
+// Backwards-compatible named wrapper; new switchers should use SlidingTabs directly.
+export function SegmentedControl(props: { items: SectionTab[]; active: string; onChange: (id: string) => void; label: string; className?: string; tone?: 'surface' | 'inverse' }) {
+  return <SlidingTabs {...props} />
+}
+
 // Accessible tab list with arrow-key navigation; the active tab is reflected by the caller (e.g. in the URL).
 export function SectionTabs({ tabs, active, onChange, label }: { tabs: SectionTab[]; active: string; onChange: (id: string) => void; label: string }) {
-  const refs = React.useRef<Array<HTMLButtonElement | null>>([])
-  function onKeyDown(event: React.KeyboardEvent, index: number) {
-    const keys: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }
-    if (!(event.key in keys)) return
-    event.preventDefault()
-    const next = (keys[event.key] + tabs.length) % tabs.length
-    onChange(tabs[next].id)
-    refs.current[next]?.focus()
-  }
-  return (
-    <div role="tablist" aria-label={label} className="grid overflow-hidden rounded-xl border border-border dark:border-gray-700" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-      {tabs.map((tab, index) => (
-        <button
-          key={tab.id}
-          ref={node => { refs.current[index] = node }}
-          role="tab"
-          id={`tab-${tab.id}`}
-          aria-selected={active === tab.id}
-          aria-controls={`panel-${tab.id}`}
-          tabIndex={active === tab.id ? 0 : -1}
-          onClick={() => onChange(tab.id)}
-          onKeyDown={event => onKeyDown(event, index)}
-          className={cn('min-h-[44px] min-w-0 truncate px-1 py-2.5 text-[11px] font-medium transition-colors sm:text-sm', active === tab.id ? 'bg-primary text-white' : 'text-gray-500 dark:text-gray-400')}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
-  )
+  return <SlidingTabs items={tabs} active={active} onChange={onChange} label={label} shape="pill" />
 }

@@ -15,14 +15,14 @@ export function Button({
     <button
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center font-medium rounded-xl transition-all min-h-[44px]',
-        variant === 'primary' && 'bg-primary hover:bg-primary-hover text-white disabled:opacity-60',
-        variant === 'outline' && 'border border-border dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-surface-offset dark:hover:bg-gray-800',
-        variant === 'ghost' && 'text-gray-600 dark:text-gray-300 hover:bg-surface-offset dark:hover:bg-gray-800',
-        variant === 'danger' && 'bg-danger text-white hover:opacity-90',
-        size === 'sm' && 'px-3 py-1.5 text-sm',
-        size === 'md' && 'px-4 py-2.5 text-sm',
-        size === 'lg' && 'px-6 py-3 text-base w-full',
+        'native-press inline-flex select-none items-center justify-center gap-1.5 rounded-xl font-medium tracking-[-.01em] transition-[transform,background-color,border-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 disabled:pointer-events-none disabled:opacity-50',
+        variant === 'primary' && 'bg-primary text-[var(--on-accent)] shadow-sm hover:bg-primary-hover hover:shadow-md active:shadow-none',
+        variant === 'outline' && 'border border-border bg-surface-card text-gray-700 shadow-sm hover:bg-surface-offset',
+        variant === 'ghost' && 'bg-transparent text-gray-600 hover:bg-surface-offset hover:text-gray-900',
+        variant === 'danger' && 'bg-danger text-[var(--on-danger)] shadow-sm hover:brightness-95 active:shadow-none',
+        size === 'sm' && 'min-h-9 px-2.5 text-xs',
+        size === 'md' && 'min-h-10 px-3 text-[13px]',
+        size === 'lg' && 'min-h-11 w-full px-4 text-sm',
         className
       )}
       {...props}

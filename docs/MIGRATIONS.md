@@ -11,6 +11,10 @@ Rollback: stop the app, restore the snapshot (`psql <db> < pre-<migration>.sql` 
 
 Seeding is opt-in: it only runs when `SEED_DATABASE=true`.
 
+## AI provider keys
+
+`AI_KEY_ENCRYPTION_SECRET` should be a stable random secret generated with `openssl rand -hex 32`. The app encrypts saved provider keys at rest with AES-256-GCM. If the variable is unset, `NEXTAUTH_SECRET` is used as a fallback. Keep the configured secret stable: changing it makes previously saved keys unreadable, so affected users must save their key again. Provider keys and chat messages are not included in financial backups; chat history is session-only.
+
 ## When a migration fails
 
 `docker-entrypoint.sh` runs with `set -e`, so a failed `prisma migrate deploy` stops the container before the new app starts; the previous release keeps serving if it is still running.

@@ -80,10 +80,10 @@ export function ReconcileForm({ target, onSuccess, onCancel }: ReconcileFormProp
   return (
     <form onSubmit={submit} className="space-y-4 pb-4">
       {/* Current vs Actual Info Box */}
-      <div className="rounded-xl border border-border bg-surface-offset/50 p-3.5 dark:border-gray-800 dark:bg-gray-800/50">
-        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+      <div className="rounded-xl border border-border bg-surface-offset/50 p-3.5">
+        <div className="flex items-center justify-between text-xs text-gray-500">
           <span>{isAccount ? 'Currently recorded in app' : 'Current recorded usage'}</span>
-          <span className="font-semibold tabular-nums text-gray-700 dark:text-gray-300">
+          <span className="font-semibold tabular-nums text-gray-700">
             {formatCurrency(target.currentValue)}
           </span>
         </div>

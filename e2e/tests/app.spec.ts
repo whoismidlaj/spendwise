@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
-
 const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.invalid`
 const password = 'e2e-password-1'
 
@@ -15,12 +14,45 @@ async function login(page: Page) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign In' }).click()
-  await page.waitForURL('**/dashboard')
+  try {
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 8_000 })
+  } catch (error) {
+    const recoverable = page.getByText('Sign-in did not complete. Please try again.')
+    if (!(await recoverable.isVisible().catch(() => false))) throw error
+    await page.reload()
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password').fill(password)
+    await page.getByRole('button', { name: 'Sign In' }).click()
+    await expect(page).toHaveURL(/\/dashboard$/)
+  }
 }
 
 const navigate = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click()
 
 test.describe('primary navigation', () => {
+  test('month switcher and dock slide their shared indicators without remounting', async ({ page }) => {
+    await login(page)
+
+    const monthTabs = page.getByRole('tablist', { name: 'Plan month' })
+    const monthIndicator = monthTabs.locator('.segmented-indicator')
+    await monthIndicator.evaluate(element => element.setAttribute('data-stays-mounted', 'month'))
+    const monthStart = await monthIndicator.evaluate(element => getComputedStyle(element).transform)
+    expect(await monthIndicator.evaluate(element => getComputedStyle(element).transitionDuration)).toContain('0.34s')
+    await monthTabs.getByRole('tab', { name: 'Next month' }).click()
+    await expect(monthTabs.getByRole('tab', { name: 'Next month' })).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(() => monthIndicator.getAttribute('data-stays-mounted')).toBe('month')
+    await expect.poll(() => monthIndicator.evaluate(element => getComputedStyle(element).transform)).not.toBe(monthStart)
+
+    const dockIndicator = page.getByRole('navigation', { name: 'Main' }).locator('.segmented-indicator')
+    await dockIndicator.evaluate(element => element.setAttribute('data-stays-mounted', 'dock'))
+    const dockStart = await dockIndicator.evaluate(element => getComputedStyle(element).transform)
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Payments' }).click()
+    await expect(page).toHaveURL(/\/payments$/)
+    await expect.poll(() => dockIndicator.getAttribute('data-stays-mounted')).toBe('dock')
+    await expect.poll(() => dockIndicator.evaluate(element => getComputedStyle(element).transform)).not.toBe(dockStart)
+    expect(await dockIndicator.evaluate(element => getComputedStyle(element).transitionDuration)).toContain('0.34s')
+  })
+
   test('the four main areas open and show consistent names', async ({ page }) => {
     await login(page)
     for (const [name, url, heading] of [['Payments', /\/payments$/, 'Payments'], ['Accounts', /\/accounts/, 'Accounts'], ['Income', /\/income$/, 'Income'], ['Plan', /\/dashboard$/, 'Plan']] as const) {
@@ -83,14 +115,14 @@ test.describe('end-to-end money flows', () => {
 
     await page.goto('/payments')
     await expect(page.getByText('E2E Internet')).toBeVisible()
-    await page.getByRole('button', { name: 'Mark E2E Internet paid' }).click()
+    await page.getByRole('button', { name: 'Record payment for E2E Internet' }).click()
     await page.getByLabel('Paid from account').selectOption({ label: 'E2E Bank' })
-    await page.getByRole('button', { name: 'Mark paid', exact: true }).click()
+    await page.getByRole('button', { name: 'Save payment', exact: true }).click()
     await expect(page.getByRole('heading', { name: /Paid/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Mark E2E Internet unpaid' })).toBeVisible()
     await page.getByRole('button', { name: 'Mark E2E Internet unpaid' }).click()
     await page.getByRole('button', { name: 'Mark unpaid', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Mark E2E Internet paid' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Record payment for E2E Internet' })).toBeVisible()
   })
 
   test('loan from a lender schedule shows principal and interest and can be paid', async ({ page }) => {
@@ -137,8 +169,34 @@ test.describe('backup and restore', () => {
   })
 })
 
+test.describe('Ask Spendwise setup', () => {
+  test('chat and provider settings require sign-in', async ({ page }) => {
+    await page.goto('/ask')
+    await expect(page).toHaveURL(/\/login\?callbackUrl=/)
+    await page.goto('/settings/ai')
+    await expect(page).toHaveURL(/\/login\?callbackUrl=/)
+  })
+
+  test('chat stays read-only and prompts for provider setup before use', async ({ page }) => {
+    await login(page)
+    await page.goto('/ask')
+    await expect(page.getByRole('heading', { name: 'A clearer money plan' })).toBeVisible()
+    await expect(page.getByText('Connect your AI provider')).toBeVisible()
+    const result = await page.evaluate(async () => {
+      const response = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Can I save this month?' }) })
+      return { status: response.status, body: await response.json() }
+    })
+    expect(result.status).toBe(409)
+    expect(result.body.error).toContain('Add a Gemini API key')
+    await page.goto('/settings/ai')
+    await page.getByLabel('Provider', { exact: true }).selectOption('OPENAI')
+    await expect(page.getByLabel('Model')).toHaveValue('gpt-6.2-sol')
+    await expect(page.getByLabel('OpenAI API key')).toBeVisible()
+  })
+})
+
 test.describe('accessibility and responsive layout', () => {
-  const pages = ['/dashboard', '/payments', '/accounts?section=banks', '/accounts?section=cards', '/accounts?section=recurring', '/accounts?section=loans', '/income', '/settings']
+  const pages = ['/login', '/register', '/dashboard', '/payments', '/accounts?section=banks', '/accounts?section=cards', '/accounts?section=recurring', '/accounts?section=loans', '/income', '/settings', '/ask', '/settings/ai']
 
   for (const url of pages) {
     test(`${url}: no horizontal overflow and no serious accessibility violations`, async ({ page }) => {
@@ -153,7 +211,7 @@ test.describe('accessibility and responsive layout', () => {
     })
   }
 
-  for (const url of ['/dashboard', '/payments', '/accounts?section=loans', '/settings']) {
+  for (const url of pages) {
     test(`${url}: dark mode has no serious accessibility violations`, async ({ page }) => {
       await login(page)
       await page.evaluate(() => localStorage.setItem('theme', 'dark'))

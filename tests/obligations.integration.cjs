@@ -88,6 +88,9 @@ test('Plan and Payments list the same unpaid obligations with the same amounts',
     assert.ok(planned.length >= 4)
     // Required items reserve cash; the optional one is shown but not reserved.
     assert.equal(plan.summary.optionalPayments, 99)
+    assert.equal(plan.debtOverview.activeCount, 1)
+    assert.equal(plan.debtOverview.principalOutstanding, 2000)
+    assert.equal(plan.debtOverview.monthlyPayments, 500)
   } finally {
     await prisma.user.delete({ where: { id: user.id } })
     await prisma.$disconnect()

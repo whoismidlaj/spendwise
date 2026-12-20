@@ -10,25 +10,22 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        primary: {
-          DEFAULT: '#01696f',
-          hover: '#0c4e54',
-          light: '#cedcd8',
-        },
-        success: '#437a22',
-        warning: '#da7101',
-        danger: '#a12c7b',
+        primary: { DEFAULT: 'rgb(var(--accent-rgb) / <alpha-value>)', hover: 'rgb(var(--accent-strong-rgb) / <alpha-value>)', light: 'rgb(var(--accent-soft-rgb) / <alpha-value>)' },
+        success: 'rgb(var(--success-rgb) / <alpha-value>)',
+        warning: 'rgb(var(--warning-rgb) / <alpha-value>)',
+        danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
         surface: {
-          DEFAULT: '#f7f6f2',
-          card: '#f9f8f5',
-          offset: '#f3f0ec',
+          DEFAULT: 'rgb(var(--canvas-rgb) / <alpha-value>)',
+          card: 'rgb(var(--surface-rgb) / <alpha-value>)',
+          raised: 'rgb(var(--surface-raised-rgb) / <alpha-value>)',
+          offset: 'rgb(var(--surface-subtle-rgb) / <alpha-value>)',
         },
-        border: 'rgba(40,37,29,0.12)',
-        // Secondary text must stay readable (4.5:1) on the warm page background; dark mode restores the lighter greys in globals.css.
-        gray: { 400: '#5f6673', 500: '#4f5766' },
+        border: 'rgb(var(--line-rgb) / <alpha-value>)',
+        info: 'rgb(var(--info-rgb) / <alpha-value>)',
+        gray: { 400: 'rgb(var(--text-muted-rgb) / <alpha-value>)', 500: 'rgb(var(--text-secondary-rgb) / <alpha-value>)', 600: 'rgb(var(--text-secondary-rgb) / <alpha-value>)', 700: 'rgb(var(--text-primary-rgb) / <alpha-value>)', 900: 'rgb(var(--text-primary-rgb) / <alpha-value>)' },
       },
       borderRadius: {
-        '2xl': '1rem',
+        '2xl': '1.125rem',
         '3xl': '1.5rem',
       },
     },

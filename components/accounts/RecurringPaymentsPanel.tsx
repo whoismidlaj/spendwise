@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { Archive, ArchiveRestore, CalendarClock, Edit2, History, Pause, Play, Plus } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, DatePicker, EmptyState, InlineError, Input, LoadingState, RecordList, RecordRow, Select, Sheet, SummaryCard } from '@/components/ui'
+import { Badge, Button, ConfirmDialog, DatePicker, EmptyState, InlineError, Input, LoadingState, RecordList, RecordRow, Select, Sheet, SlidingTabs, SummaryCard } from '@/components/ui'
 import { api, errorMessage } from '@/lib/client-api'
 import { formatCurrency } from '@/lib/currency'
 import type { Account } from './BankAccountsPanel'
@@ -44,7 +44,7 @@ function PlanForm({ initial, accounts, onSuccess }: { initial?: Plan; accounts: 
       <div className="grid grid-cols-2 gap-3"><Input label="Amount" type="number" min="0.01" step="0.01" value={form.amount} onChange={field('amount')} required /><Input label="Due day" type="number" min="1" max="31" value={form.dueDay} onChange={field('dueDay')} required /></div>
       <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2"><DatePicker label="Starts" value={form.startDate} onChange={field('startDate')} required /><DatePicker label="Ends (optional)" value={form.endDate} onChange={field('endDate')} /></div>
       <Select label="Default payment account" value={form.accountId} onChange={field('accountId')}><option value="">Choose when paying</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</Select>
-      <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-surface-offset p-3 text-sm dark:bg-gray-800"><input type="checkbox" checked={form.isEssential} onChange={event => setForm(current => ({ ...current, isEssential: event.target.checked }))} /> Required payment (reserved in the forecast)</label>
+      <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-surface-offset p-3 text-sm"><input type="checkbox" checked={form.isEssential} onChange={event => setForm(current => ({ ...current, isEssential: event.target.checked }))} /> Required payment (reserved in the forecast)</label>
       <InlineError message={error} />
       <Button type="submit" size="lg" loading={saving}>{initial ? 'Save changes' : 'Add payment'}</Button>
     </form>
@@ -87,30 +87,32 @@ export function RecurringPaymentsPanel() {
     <div className="space-y-3">
       <SummaryCard label="Recurring commitments each month" value={formatCurrency(monthly)} detail={`${plans.filter(plan => plan.isActive && !plan.archivedAt).length} active · tracked monthly in Payments`} />
       <Button onClick={() => setSheet({})} variant="outline" className="w-full gap-2"><Plus size={16} aria-hidden /> Add recurring payment</Button>
-      <div className="flex gap-2" role="group" aria-label="Filter recurring payments">
-        {(['active', 'paused', 'archived'] as const).map(value => <Button key={value} size="sm" variant={filter === value ? 'primary' : 'outline'} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'active' ? 'Active' : value === 'paused' ? 'Paused' : 'Archived'}</Button>)}
-      </div>
+      <SlidingTabs label="Filter recurring payments" active={filter} onChange={id => setFilter(id as typeof filter)} items={[
+        { id: 'active', label: 'Active' },
+        { id: 'paused', label: 'Paused' },
+        { id: 'archived', label: 'Archived' },
+      ]} />
       <InlineError message={error} />
       {loading ? <LoadingState label="Loading recurring payments…" /> : visible.length === 0 ? <EmptyState icon={<CalendarClock />} title={filter === 'active' ? 'No recurring payments yet' : filter === 'paused' ? 'Nothing paused' : 'Nothing archived'} description="Rent, utilities, subscriptions, insurance and similar repeating payments live here." /> : (
         <RecordList label="Recurring payments">
           {visible.map(plan => (
             <RecordRow key={plan.id} muted={!plan.isActive}
               icon={<div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary"><CalendarClock size={16} aria-hidden /></div>}
-              title={<span className="flex items-center gap-1.5">{plan.name}{!plan.isEssential && <Badge className="bg-surface-offset text-[10px] text-gray-500 dark:bg-gray-800">Optional</Badge>}</span>}
+              title={<span className="flex items-center gap-1.5">{plan.name}{!plan.isEssential && <Badge className="bg-surface-offset text-[10px] text-gray-600">Optional</Badge>}</span>}
               subtitle={`${PAYMENT_TYPES[plan.type]} · due on ${plan.dueDay}${plan.account ? ` · ${plan.account.name}` : ''}${plan.endDate ? ` · ends ${new Date(plan.endDate).toLocaleDateString('en-IN')}` : ''}`}
               amount={formatCurrency(plan.amount)}
               actions={<>
-                <button type="button" aria-label={`Payment history for ${plan.name}`} onClick={() => setHistory(plan)} className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-surface-offset dark:hover:bg-gray-800"><History size={15} aria-hidden /></button>
-                <button type="button" aria-label={`Edit ${plan.name}`} onClick={() => setSheet({ edit: plan })} className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-surface-offset dark:hover:bg-gray-800"><Edit2 size={15} aria-hidden /></button>
-                {!plan.archivedAt && <button type="button" aria-label={plan.isActive ? `Pause ${plan.name}` : `Resume ${plan.name}`} onClick={() => plan.isActive ? setPausing(plan) : setActive(plan, true)} className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-surface-offset dark:hover:bg-gray-800">{plan.isActive ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}</button>}
-                <button type="button" aria-label={plan.archivedAt ? `Unarchive ${plan.name}` : `Archive ${plan.name}`} onClick={() => plan.archivedAt ? setArchived(plan, false) : setArchiving(plan)} className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-surface-offset dark:hover:bg-gray-800">{plan.archivedAt ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />}</button>
+                <button type="button" aria-label={`Payment history for ${plan.name}`} onClick={() => setHistory(plan)} className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-surface-offset"><History size={15} aria-hidden /></button>
+                <button type="button" aria-label={`Edit ${plan.name}`} onClick={() => setSheet({ edit: plan })} className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-surface-offset"><Edit2 size={15} aria-hidden /></button>
+                {!plan.archivedAt && <button type="button" aria-label={plan.isActive ? `Pause ${plan.name}` : `Resume ${plan.name}`} onClick={() => plan.isActive ? setPausing(plan) : setActive(plan, true)} className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-surface-offset">{plan.isActive ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}</button>}
+                <button type="button" aria-label={plan.archivedAt ? `Unarchive ${plan.name}` : `Archive ${plan.name}`} onClick={() => plan.archivedAt ? setArchived(plan, false) : setArchiving(plan)} className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-surface-offset">{plan.archivedAt ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />}</button>
               </>} />
           ))}
         </RecordList>
       )}
       <Sheet open={Boolean(sheet)} onClose={() => setSheet(null)} title={sheet?.edit ? 'Edit recurring payment' : 'Add recurring payment'}>{sheet && <PlanForm initial={sheet.edit} accounts={accounts} onSuccess={() => { setSheet(null); load() }} />}</Sheet>
       <Sheet open={Boolean(history)} onClose={() => setHistory(null)} title={`${history?.name ?? ''} history`}>
-        {history && (history.payments?.length ? <ul className="divide-y divide-border pb-4 dark:divide-gray-800">{history.payments.map(item => <li key={item.id} className="flex justify-between py-3 text-sm"><span>Due {new Date(item.dueDate).toLocaleDateString('en-IN')} · paid {new Date(item.paidAt).toLocaleDateString('en-IN')}</span><span className="font-semibold tabular-nums">{formatCurrency(item.amount)}</span></li>)}</ul> : <p className="pb-4 text-sm text-gray-500">No payments recorded yet.</p>)}
+        {history && (history.payments?.length ? <ul className="divide-y divide-border pb-4">{history.payments.map(item => <li key={item.id} className="flex justify-between py-3 text-sm"><span>Due {new Date(item.dueDate).toLocaleDateString('en-IN')} · paid {new Date(item.paidAt).toLocaleDateString('en-IN')}</span><span className="font-semibold tabular-nums">{formatCurrency(item.amount)}</span></li>)}</ul> : <p className="pb-4 text-sm text-gray-500">No payments recorded yet.</p>)}
       </Sheet>
       <ConfirmDialog open={Boolean(archiving)} title="Archive recurring payment" confirmLabel="Archive" loading={busy} message={`Archive ${archiving?.name ?? 'this payment'}? It leaves Payments and the forecast for good, but its paid history stays here under Archived and you can unarchive it.`} onConfirm={() => archiving && setArchived(archiving, true)} onCancel={() => setArchiving(null)} />
       <ConfirmDialog open={Boolean(pausing)} title="Pause recurring payment" confirmLabel="Pause" loading={busy} message={`Pause ${pausing?.name ?? 'this payment'}? It stops appearing in Payments and the forecast. Paid history is kept and you can resume it any time.`} onConfirm={() => pausing && setActive(pausing, false)} onCancel={() => setPausing(null)} />
