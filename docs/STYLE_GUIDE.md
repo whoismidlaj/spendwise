@@ -6,6 +6,11 @@ Source of truth for: colors, typography, spacing, controls, navigation, motion, 
 
 Read this guide before adding or restyling UI. Update it when a shared design decision changes. Do not treat a one-off screenshot tweak as a design token.
 
+## App icon
+
+- Use the deep evergreen-teal field and mint rising-loop mark in `public/icon-512.png` as the Spendwise PWA identity. Keep the mark centered and legible at small sizes; do not add text to the icon.
+- `public/icon-192.png`, `public/apple-touch-icon.png`, and `public/favicon.ico` are generated from the same artwork. Keep the manifest, browser metadata, and iOS home-screen icon in sync when updating the brand mark.
+
 ## Current visual direction
 
 Spendwise should feel like a calm, polished personal finance companion: warm light canvas, soft graphite dark theme, restrained teal identity, clear money figures, and minimal decorative chrome. It should feel at home on iOS while remaining recognizably a web app that works at desktop widths.

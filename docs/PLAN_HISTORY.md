@@ -245,6 +245,12 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Updated the handoff, product plan, and style guide to preserve per-item accounting and avoid unsafe inferred bulk payments.
 - Validation: TypeScript and `git diff --check` passed. No test suite was run.
 
+## 2026-12-20 — Spendwise PWA app icon
+
+- Replaced the placeholder “S” tile with a custom evergreen-teal and mint rising-loop mark for installed PWA and browser use.
+- Added 192px and 512px manifest icons, an iOS 180px touch icon, and a 32px favicon. Updated browser/PWA theme metadata and the shared icon guidance.
+- Validation: confirmed generated assets have the declared dimensions and file formats; `git diff --check` passed.
+
 ## 2026-12-20 — Optional everyday expense tracker
 
 - Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.

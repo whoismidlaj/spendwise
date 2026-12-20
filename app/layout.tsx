@@ -3,14 +3,22 @@ import './globals.css'
 import { Providers } from './providers'
 
 export const metadata: Metadata = {
-  title: 'Spendwise',
-  description: 'Personal Finance App',
+  title: 'Spendwise — Your money, in focus.',
+  description: 'Plan your money, payments, debts, and savings.',
   manifest: '/manifest.json',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '32x32', type: 'image/x-icon' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Spendwise' },
 }
 
 export const viewport: Viewport = {
-  themeColor: '#111719',
+  themeColor: '#0B4B46',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
