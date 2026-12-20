@@ -116,6 +116,48 @@ test.describe('end-to-end money flows', () => {
     expect(result).toEqual({ accountCreated: 201, expenseCreated: 201, expenseUpdated: 200, expenseDeleted: 200, afterCreate: 900, afterEdit: 850, afterDelete: 1000 })
   })
 
+  test('card expenses update usage without changing the issued statement due', async ({ page }) => {
+    await login(page)
+    const result = await page.evaluate(async () => {
+      const cardResponse = await fetch('/api/credit-cards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'E2E Expense Card', bank: 'Test bank', type: 'CARD', totalLimit: 10000, usedLimit: 200, dueAmount: 100, expectedDue: 200, minimumDue: 25, dueDate: 15, statementDate: 1 }) })
+      const card = await cardResponse.json()
+      const expenseBody = { name: 'E2E card purchase', amount: 50, category: 'SHOPPING', date: new Date().toISOString().slice(0, 10), creditCardId: card.id }
+      const created = await fetch('/api/transactions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(expenseBody) })
+      const afterCreate = (await (await fetch('/api/credit-cards')).json()).find((item: { id: string }) => item.id === card.id)
+      const transaction = await created.json()
+      const updated = await fetch(`/api/transactions/${transaction.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...expenseBody, amount: 75 }) })
+      const afterEdit = (await (await fetch('/api/credit-cards')).json()).find((item: { id: string }) => item.id === card.id)
+      const deleted = await fetch(`/api/transactions/${transaction.id}`, { method: 'DELETE' })
+      const afterDelete = (await (await fetch('/api/credit-cards')).json()).find((item: { id: string }) => item.id === card.id)
+      await fetch(`/api/credit-cards/${card.id}`, { method: 'DELETE' })
+      return { cardCreated: cardResponse.status, expenseCreated: created.status, expenseUpdated: updated.status, expenseDeleted: deleted.status, createUsage: afterCreate.usedLimit, createExpected: afterCreate.expectedDue, createStatementDue: afterCreate.dueAmount, editUsage: afterEdit.usedLimit, editExpected: afterEdit.expectedDue, editStatementDue: afterEdit.dueAmount, deleteUsage: afterDelete.usedLimit, deleteExpected: afterDelete.expectedDue }
+    })
+    expect(result).toEqual({ cardCreated: 201, expenseCreated: 201, expenseUpdated: 200, expenseDeleted: 200, createUsage: 250, createExpected: 250, createStatementDue: 100, editUsage: 275, editExpected: 275, editStatementDue: 100, deleteUsage: 200, deleteExpected: 200 })
+  })
+
+  test('the expense form offers a credit card payment method', async ({ page }) => {
+    await login(page)
+    const card = await page.evaluate(async () => {
+      const response = await fetch('/api/credit-cards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'E2E UI Card', bank: 'Test bank', type: 'CARD', totalLimit: 1000, usedLimit: 0, dueAmount: 0, expectedDue: null, minimumDue: 0, dueDate: 15, statementDate: 1 }) })
+      return response.json()
+    })
+    await page.goto('/expenses')
+    await page.getByRole('button', { name: /^Add/ }).first().click()
+    await page.getByLabel('What was it?').fill('E2E card coffee')
+    await page.getByLabel('Amount').fill('25')
+    await page.getByLabel('Payment method').selectOption(`card:${card.id}`)
+    await page.getByRole('button', { name: 'Save expense' }).click()
+    await expect(page.getByText(/E2E UI Card/)).toBeVisible()
+    const used = (await (await page.request.get('/api/credit-cards')).json()).find((item: { id: string }) => item.id === card.id).usedLimit
+    expect(used).toBe(25)
+    await page.getByRole('button', { name: 'Delete E2E card coffee' }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(page.getByText('E2E card coffee')).toHaveCount(0)
+    const restored = (await (await page.request.get('/api/credit-cards')).json()).find((item: { id: string }) => item.id === card.id).usedLimit
+    expect(restored).toBe(0)
+    await page.request.delete(`/api/credit-cards/${card.id}`)
+  })
+
   test('everyday expenses can be added, edited and deleted from the mobile tracker', async ({ page }) => {
     await login(page)
     await page.goto('/expenses')

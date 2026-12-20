@@ -177,7 +177,7 @@ Spendwise must support two valid levels of detail:
 - **Light tracking:** adjust/reconcile an account balance and record an optional reason or broad category. This is the default-friendly path for busy days.
 - **Detailed tracking:** record individual expenses when the user wants deeper spending insight.
 
-The optional detailed path is implemented at **Expenses** (Home add action and navigation drawer). It stores a short name, amount, date, and category, shows month totals and entries, and supports editing/deletion. Account-linked changes are reversed and reapplied atomically. Users can choose not to change a balance or mark an expense already reflected in it.
+The optional detailed path is implemented at **Expenses** (Home add action and navigation drawer). It stores a short name, amount, date, and category, shows month totals and entries, and supports editing/deletion. Account-linked changes are reversed and reapplied atomically. Credit card purchases increase used limit and manual expected usage; they leave issued statement due amounts unchanged. Users can choose not to change a balance or mark an expense already reflected in it.
 
 The app must not pretend that unrecorded daily spending is known. Home should show a tracking-confidence label such as “Based on planned commitments and current balances” and offer a quick “Adjust balance” action. Missing daily expenses must not block EMI, bill, debt, or savings planning.
 
@@ -365,7 +365,7 @@ This section records what is actually present in the repository as of the latest
 - Home shows a first-use setup guide until a starting account and supported monthly income source are configured; recurring payments and savings goals are presented as optional additions.
 - Past income confirmation opens one review sheet for actual amount, date, and destination account, with an option not to credit the balance twice. Skipping a payday remains a separate action.
 - “Money owed to me” records can be added, edited, partially received with an actual receipt date, reviewed after completion, and reopened by undoing receipts. Editing the original total preserves recorded repayments; records with repayment history require undo before deletion.
-- Everyday Expenses has a compact categorized add/edit/delete flow, month history and totals, and an option to log an item without changing an account balance. Account-linked expense changes are reversed when the item is edited or deleted. Daily logging remains optional; account balance adjustment remains supported.
+- Everyday Expenses has a compact categorized add/edit/delete flow, month history and totals, and an option to log an item without changing a balance. Bank/cash-linked expense changes are reversed when edited or deleted. Card purchases update card usage and manual expected use while preserving issued statement amounts. Daily logging remains optional; account balance adjustment remains supported.
 - The Payments filter says “Upcoming” for all unpaid occurrences in the selected month; Home reserves “due soon” for payments within seven days.
 - The app shell has iOS safe-area handling, installed-PWA metadata, a floating rounded navigation dock, and a portal-based drawer.
 - `SlidingTabs` provides the moving active background for switchers and filters. The bottom dock uses the same `SlidingIndicator` motion primitive while retaining its navigation layout.

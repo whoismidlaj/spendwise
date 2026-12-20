@@ -3,6 +3,7 @@ import { getRequestUserId } from '@/lib/request-auth'
 import { prisma, toJson } from '@/lib/prisma'
 import { z } from 'zod'
 import { EXPENSE_CATEGORIES } from '@/lib/expenses'
+import { changeCardExpenseUsage } from '@/lib/expense-balance'
 
 const expenseSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -10,6 +11,9 @@ const expenseSchema = z.object({
   category: z.enum(EXPENSE_CATEGORIES.map(item => item.id) as [typeof EXPENSE_CATEGORIES[number]['id'], ...typeof EXPENSE_CATEGORIES[number]['id'][]]),
   date: z.string().date(),
   accountId: z.string().nullable().optional(),
+  creditCardId: z.string().nullable().optional(),
+}).superRefine((value, context) => {
+  if (value.accountId && value.creditCardId) context.addIssue({ code: 'custom', message: 'Choose one payment method' })
 })
 
 export async function GET(req: NextRequest) {
@@ -47,9 +51,14 @@ export async function POST(req: NextRequest) {
     const account = await prisma.account.findFirst({ where: { id: data.accountId, userId, isActive: true }, select: { id: true } })
     if (!account) return NextResponse.json({ error: 'Choose one of your active accounts' }, { status: 400 })
   }
+  if (data.creditCardId) {
+    const card = await prisma.creditCard.findFirst({ where: { id: data.creditCardId, userId, isActive: true }, select: { id: true } })
+    if (!card) return NextResponse.json({ error: 'Choose one of your active cards' }, { status: 400 })
+  }
   const transaction = await prisma.$transaction(async tx => {
     if (data.accountId) await tx.account.update({ where: { id: data.accountId }, data: { balance: { decrement: data.amount } } })
-    return tx.transaction.create({ data: { userId, accountId: data.accountId || null, type: 'EXPENSE', category: data.category, amount: data.amount, name: data.name, date: new Date(`${data.date}T00:00:00.000Z`) } })
+    if (data.creditCardId) await changeCardExpenseUsage(tx, userId, data.creditCardId, data.amount)
+    return tx.transaction.create({ data: { userId, accountId: data.accountId || null, creditCardId: data.creditCardId || null, type: 'EXPENSE', category: data.category, amount: data.amount, name: data.name, date: new Date(`${data.date}T00:00:00.000Z`) } })
   })
   return NextResponse.json(toJson(transaction), { status: 201 })
 }

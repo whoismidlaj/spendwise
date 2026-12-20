@@ -220,4 +220,5 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.
 - Users can link an expense to an active account to reduce its balance, leave account balances untouched, or mark the purchase as already reflected in the balance. Editing and deleting reverse linked account changes atomically.
 - Added category persistence to the transaction ledger and financial backup/restore. The existing account reconciliation flow remains available for days when itemized logging is skipped.
-- Verification: local migration applied and Prisma client generated. TypeScript and focused phone/desktop UI and account-balance flow checks are next.
+- Verification: local migration applied and Prisma client generated. TypeScript and phone/desktop checks passed for account balance changes, card usage changes, statement due preservation, and the visible credit-card payment option (8/8 focused checks across both passes).
+- Follow-up: added bank/cash and credit-card/pay-later payment methods. Card-linked expenses adjust current used limit and manual expected use but leave the issued statement due unchanged; edit/delete reverse the usage change.

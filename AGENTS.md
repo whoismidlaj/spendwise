@@ -20,7 +20,7 @@ This repository is being redesigned around a mobile-first monthly money cockpit.
 - Design finance flows around the user's actual tracking habits: overdue payment entry must preserve the original due date and actual paid date, and must let the user record a payment without adjusting an account balance already reconciled to reality. Keep manual daily expense logging optional.
 - Monthly savings allocations reduce safe-to-spend and must be clearly explained; creating or changing a goal must never transfer money automatically.
 - For AI features, encrypt provider secrets at rest and keep them server-side; never include them in backups or send a key to a provider other than its owner-selected provider. Chat has read-only financial context. Persist conversations only in per-user records with recent history, explicit deletion, and no financial-backup export. Require explicit confirmation before any future financial mutation.
-- Everyday expense logging is optional. Manual expense creation, editing, and deletion must update any linked account balance in the same database transaction; honor the “already reflected in my balance” option to avoid double subtraction. Keep expense categories in backup/restore.
+- Everyday expense logging is optional. Manual expense creation, editing, and deletion must update linked account balance or card usage in the same database transaction; honor “already reflected” to avoid double counting. Card purchases update used limit and manual expected use, not issued statement due. Keep expense category and payment method in backup/restore.
 - Add a dated entry to `docs/PLAN_HISTORY.md` when the product direction or major architecture decision changes.
 
 <!-- BEGIN:nextjs-agent-rules -->

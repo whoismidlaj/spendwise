@@ -13,7 +13,7 @@ Seeding is opt-in: it only runs when `SEED_DATABASE=true`.
 
 ## Everyday expense categories
 
-The expense category migration adds a nullable `Transaction.category` field. Existing ledger rows remain unchanged; manually logged everyday expenses store a category there. Backup/restore retains the category, while older backups without it restore as uncategorized ledger entries.
+The expense category migration adds a nullable `Transaction.category` field. Existing ledger rows remain unchanged; manually logged everyday expenses store a category and use the existing account/card references. Backup/restore retains the category and payment method, while older backups without it restore as uncategorized ledger entries.
 
 ## AI provider keys
 
