@@ -131,6 +131,13 @@ Use `SlidingTabs` from `components/ui/SlidingTabs.tsx` for switchers, filters, a
 - When editing or deleting a linked expense, reverse its old account or card usage change and apply the new one in the same database transaction. Preserve category and payment method in financial backups.
 - Show month total and a dated list, with edit/delete actions available from each item. Keep the add action visible near the top on mobile.
 
+## Monthly payment strategy
+
+- Place the saved payment strategy near the monthly forecast, using the shared `Select`, `Input`, and `Button` controls.
+- Offer “Bare minimum due”, “Full card statement dues”, and “Minimums + priority payoff”. Clarify that non-card essential payments stay in every plan.
+- Show missing card minimums in a warning with a direct path to Cards. A missing value means the forecast uses the full estimated amount; never describe it as a zero minimum.
+- In priority mode, show the entered extra monthly budget and a short allocation list. Keep the control clear that this is a forecast, not a payment action.
+
 ## Cards, lists, and status feedback
 
 - Use `Card` for summaries and meaningful grouped content, not every row.

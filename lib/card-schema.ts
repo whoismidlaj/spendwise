@@ -11,6 +11,7 @@ export const cardSchema = z.object({
   expectedDue: z.number().finite().multipleOf(0.01).nonnegative().nullable().default(null),
   billDueDate: z.string().date().nullable().default(null),
   minimumDue: z.number().finite().multipleOf(0.01).min(0).default(0),
+  paymentPriority: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
   dueDate: z.number().int().min(1).max(31),
   statementDate: z.number().int().min(1).max(31),
   color: z.string().default('#006494'),

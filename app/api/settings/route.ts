@@ -11,7 +11,7 @@ export async function GET() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true, currency: true, cashBuffer: true, createdAt: true },
+    select: { id: true, name: true, email: true, currency: true, cashBuffer: true, paymentPlanningMode: true, monthlyExtraDebtBudget: true, createdAt: true },
   })
 
   return NextResponse.json(toJson(user))
@@ -22,7 +22,7 @@ export async function PATCH(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json()
-  const { name, email, currency, cashBuffer, currentPassword, newPassword } = body
+  const { name, email, currency, cashBuffer, paymentPlanningMode, monthlyExtraDebtBudget, currentPassword, newPassword } = body
 
   const user = await prisma.user.findUnique({ where: { id: session.user.id } })
   if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -38,6 +38,14 @@ export async function PATCH(req: NextRequest) {
     if (typeof cashBuffer !== 'number' || !Number.isFinite(cashBuffer) || cashBuffer < 0) return NextResponse.json({ error: 'Cash buffer must be a positive amount' }, { status: 400 })
     updateData.cashBuffer = cashBuffer
   }
+  if (paymentPlanningMode !== undefined) {
+    if (!['MINIMUMS_ONLY', 'FULL_CARD_DUES', 'PRIORITY_PAYOFF'].includes(paymentPlanningMode)) return NextResponse.json({ error: 'Choose a supported payment planning mode' }, { status: 400 })
+    updateData.paymentPlanningMode = paymentPlanningMode
+  }
+  if (monthlyExtraDebtBudget !== undefined) {
+    if (typeof monthlyExtraDebtBudget !== 'number' || !Number.isFinite(monthlyExtraDebtBudget) || monthlyExtraDebtBudget < 0) return NextResponse.json({ error: 'Extra debt budget must be zero or more' }, { status: 400 })
+    updateData.monthlyExtraDebtBudget = monthlyExtraDebtBudget
+  }
 
   if (newPassword) {
     if (!currentPassword) return NextResponse.json({ error: 'Current password required' }, { status: 400 })
@@ -49,7 +57,7 @@ export async function PATCH(req: NextRequest) {
   const updated = await prisma.user.update({
     where: { id: session.user.id },
     data: updateData,
-    select: { id: true, name: true, email: true, currency: true, cashBuffer: true },
+    select: { id: true, name: true, email: true, currency: true, cashBuffer: true, paymentPlanningMode: true, monthlyExtraDebtBudget: true },
   })
 
   return NextResponse.json(toJson(updated))

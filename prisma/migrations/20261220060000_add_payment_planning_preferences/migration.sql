@@ -1,0 +1,6 @@
+ALTER TABLE "User"
+ADD COLUMN "paymentPlanningMode" TEXT NOT NULL DEFAULT 'MINIMUMS_ONLY',
+ADD COLUMN "monthlyExtraDebtBudget" DECIMAL(15,2) NOT NULL DEFAULT 0;
+
+ALTER TABLE "CreditCard"
+ADD COLUMN "paymentPriority" "DebtPriority" NOT NULL DEFAULT 'MEDIUM';

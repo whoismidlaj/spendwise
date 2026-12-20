@@ -22,7 +22,7 @@ const account = z.object({
 })
 const creditCard = z.object({
   id, name: z.string(), bank: z.string(), institution: z.string().default('OTHER'), totalLimit: num, usedLimit: num.default(0), dueAmount: num.default(0),
-  expectedDue: optNum, billDueDate: optDate, minimumDue: num.default(0), dueDate: z.number().int(), statementDate: z.number().int().default(1),
+  expectedDue: optNum, billDueDate: optDate, minimumDue: num.default(0), paymentPriority: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'), dueDate: z.number().int(), statementDate: z.number().int().default(1),
   color: z.string().default('#006494'), type: z.string().default('CARD'), isActive: z.boolean().default(true), reminderDays: z.number().int().default(3), createdAt: optDate,
 })
 const cardBill = z.object({ id, creditCardId: id, statementDate: optDate, dueDate: dateString, statementAmount: num, minimumDue: num.default(0), paidAmount: num.default(0), paidAt: optDate, createdAt: optDate })
@@ -61,7 +61,7 @@ const ledgerEntry = z.object({
 })
 
 const backupBody = z.object({
-  settings: z.object({ currency: z.string().optional(), cashBuffer: num.optional() }).nullish(),
+  settings: z.object({ currency: z.string().optional(), cashBuffer: num.optional(), paymentPlanningMode: z.enum(['MINIMUMS_ONLY', 'FULL_CARD_DUES', 'PRIORITY_PAYOFF']).optional(), monthlyExtraDebtBudget: num.optional() }).nullish(),
   accounts: z.array(account).default([]), creditCards: z.array(creditCard).default([]), cardBills: z.array(cardBill).default([]), cardPayments: z.array(cardPayment).default([]),
   debts: z.array(debt).default([]), incomeSources: z.array(incomeSource).default([]), paymentPlans: z.array(paymentPlan).default([]), paymentLedger: z.array(ledgerEntry).default([]),
 })

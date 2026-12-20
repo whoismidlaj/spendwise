@@ -10,7 +10,7 @@ export async function GET() {
 
   const userId = session.user.id
   const [settings, accounts, creditCards, cardBills, cardPayments, debts, transactions, incomeSources, paymentPlans] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { currency: true, cashBuffer: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { currency: true, cashBuffer: true, paymentPlanningMode: true, monthlyExtraDebtBudget: true } }),
     prisma.account.findMany({ where: { userId } }),
     prisma.creditCard.findMany({ where: { userId } }),
     prisma.cardBill.findMany({ where: { creditCard: { userId } } }),

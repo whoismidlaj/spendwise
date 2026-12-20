@@ -47,14 +47,14 @@ export async function POST(req: NextRequest) {
   const lookback = new Date(current.getFullYear(), current.getMonth() - OVERDUE_LOOKBACK_MONTHS, 1)
   const activityStart = new Date(current.getFullYear(), current.getMonth() - 2, 1)
   const [user, accounts, incomes, goals, debts, cards, obligations, recentActivity] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { currency: true, cashBuffer: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { currency: true, cashBuffer: true, paymentPlanningMode: true, monthlyExtraDebtBudget: true } }),
     prisma.account.findMany({ where: { userId, isActive: true }, select: { name: true, type: true, balance: true } }),
     prisma.incomeSource.findMany({ where: { userId, isActive: true }, include: { occurrences: true } }),
     prisma.savingsGoal.findMany({ where: { userId, isActive: true }, select: { name: true, targetAmount: true, currentAmount: true, monthlyContribution: true, targetDate: true } }),
     prisma.debt.findMany({
       where: { userId, isActive: true },
       select: {
-        name: true, direction: true, type: true, amount: true, remaining: true, paymentAmount: true, paymentDate: true, isRecurring: true, interestRate: true,
+        name: true, direction: true, type: true, amount: true, remaining: true, paymentAmount: true, paymentDate: true, isRecurring: true, interestRate: true, priority: true,
         totalInstallments: true, totalRepaymentAmount: true, totalInterestAmount: true, installmentSchedule: true, startDate: true, deadline: true, description: true,
         payments: { orderBy: { paidDate: 'desc' }, take: 24, select: { amount: true, principalAmount: true, interestAmount: true, installmentNumber: true, scheduledDueDate: true, paidDate: true } },
       },
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
     prisma.creditCard.findMany({
       where: { userId, isActive: true },
       select: {
-        id: true, name: true, bank: true, type: true, totalLimit: true, usedLimit: true, dueAmount: true, minimumDue: true, expectedDue: true, billDueDate: true, dueDate: true, statementDate: true,
+        id: true, name: true, bank: true, type: true, totalLimit: true, usedLimit: true, dueAmount: true, minimumDue: true, paymentPriority: true, expectedDue: true, billDueDate: true, dueDate: true, statementDate: true,
         bills: { orderBy: { dueDate: 'desc' }, take: 12, select: { statementDate: true, dueDate: true, statementAmount: true, minimumDue: true, paidAmount: true, paidAt: true, payments: { orderBy: { paidDate: 'desc' }, take: 12, select: { amount: true, paidDate: true } } } },
       },
     }),
@@ -131,6 +131,7 @@ export async function POST(req: NextRequest) {
     currentStatementDue: Number(card.dueAmount),
     currentMinimumDue: Number(card.minimumDue),
     currentMinimumDueStatus: Number(card.dueAmount) <= 0 ? 'NO_CURRENT_STATEMENT_AMOUNT_ENTERED' : Number(card.minimumDue) > 0 ? 'RECORDED' : 'NOT_ENTERED',
+    payoffPriority: card.paymentPriority,
     expectedDue: card.expectedDue == null ? null : Number(card.expectedDue),
     statementDay: card.statementDate,
     dueDay: card.dueDate,
@@ -148,7 +149,7 @@ export async function POST(req: NextRequest) {
     nextMonth: `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`,
     currency: user.currency,
     trackingNote: 'Daily spending may be only partly itemized. Current account balances already include recorded activity and any manual balance adjustments. Do not subtract past recorded expenses from current balances again.',
-    plan: { currentBalances: balance, expectedIncomeNotYetReceivedThisMonth: expectedIncome, unpaidRequiredPaymentsThisMonth: required, optionalPaymentsNotIncludedInSafeToSpend: optional, monthlySavingsAllocations: savingsAllocation, safetyBuffer: Number(user.cashBuffer), safeToSpendEstimate },
+    plan: { currentBalances: balance, expectedIncomeNotYetReceivedThisMonth: expectedIncome, unpaidRequiredPaymentsThisMonth: required, optionalPaymentsNotIncludedInSafeToSpend: optional, monthlySavingsAllocations: savingsAllocation, safetyBuffer: Number(user.cashBuffer), safeToSpendEstimate, paymentPlanningMode: user.paymentPlanningMode, monthlyExtraDebtBudget: Number(user.monthlyExtraDebtBudget) },
     accounts: accounts.map(account => ({ name: account.name, type: account.type, balance: Number(account.balance) })),
     monthlyCommitments,
     income: {
@@ -157,7 +158,7 @@ export async function POST(req: NextRequest) {
       forecastCoverageNote: 'Forecast entries are generated for monthly payday rules. Weekly and one-time sources are listed above but are not projected into dated totals by Spendwise.',
     },
     cards: cardDetails,
-    debts: debts.map(debt => ({ name: debt.name, direction: debt.direction, type: debt.type, originalAmount: Number(debt.amount), remaining: Number(debt.remaining), scheduledPayment: debt.paymentAmount == null ? null : Number(debt.paymentAmount), dueDay: debt.paymentDate, hasRecurringSchedule: debt.isRecurring, totalInstallments: debt.totalInstallments, totalRepaymentAmount: debt.totalRepaymentAmount == null ? null : Number(debt.totalRepaymentAmount), totalInterestAmount: debt.totalInterestAmount == null ? null : Number(debt.totalInterestAmount), annualRatePercent: debt.interestRate == null ? null : Number(debt.interestRate), deadline: debt.deadline ? dateKey(debt.deadline) : null, description: debt.description, installmentSchedule: debt.installmentSchedule, recentPayments: debt.payments.map(payment => ({ amount: Number(payment.amount), principal: payment.principalAmount == null ? null : Number(payment.principalAmount), interest: payment.interestAmount == null ? null : Number(payment.interestAmount), installment: payment.installmentNumber, scheduledDate: payment.scheduledDueDate ? dateKey(payment.scheduledDueDate) : null, paidDate: dateKey(payment.paidDate) })) })),
+    debts: debts.map(debt => ({ name: debt.name, direction: debt.direction, type: debt.type, originalAmount: Number(debt.amount), remaining: Number(debt.remaining), scheduledPayment: debt.paymentAmount == null ? null : Number(debt.paymentAmount), dueDay: debt.paymentDate, hasRecurringSchedule: debt.isRecurring, payoffPriority: debt.priority, totalInstallments: debt.totalInstallments, totalRepaymentAmount: debt.totalRepaymentAmount == null ? null : Number(debt.totalRepaymentAmount), totalInterestAmount: debt.totalInterestAmount == null ? null : Number(debt.totalInterestAmount), annualRatePercent: debt.interestRate == null ? null : Number(debt.interestRate), deadline: debt.deadline ? dateKey(debt.deadline) : null, description: debt.description, installmentSchedule: debt.installmentSchedule, recentPayments: debt.payments.map(payment => ({ amount: Number(payment.amount), principal: payment.principalAmount == null ? null : Number(payment.principalAmount), interest: payment.interestAmount == null ? null : Number(payment.interestAmount), installment: payment.installmentNumber, scheduledDate: payment.scheduledDueDate ? dateKey(payment.scheduledDueDate) : null, paidDate: dateKey(payment.paidDate) })) })),
     savingsGoals: goals.map(goal => ({ name: goal.name, target: Number(goal.targetAmount), saved: Number(goal.currentAmount), monthlyContribution: Number(goal.monthlyContribution), targetDate: goal.targetDate?.toISOString().slice(0, 10) ?? null })),
     recentActivity: recentActivity.map(item => ({ type: item.type, category: item.category, name: item.name, amount: Number(item.amount), date: dateKey(item.date), account: item.account?.name ?? null, card: item.creditCard?.name ?? null })),
     recordedExpenseTotalsByMonthAndCategory: Array.from(recordedExpenseTotals.entries()).map(([key, amount]) => ({ month: key.slice(0, 7), category: key.slice(8), amount })),
@@ -166,7 +167,7 @@ export async function POST(req: NextRequest) {
 
   const systemInstruction = `You are Spendwise's plain-language finance helper. Use the complete saved-data snapshot and recent chat only. Never invent a value or say something is absent when the relevant section contains it. Explain dates and amounts in the user's currency. Distinguish recorded statement dues from estimates and from monthly loan installments.
 
-For credit cards, use monthlyCommitments.items.reserveRule and cards.currentMinimumDueStatus. A card reserveRule of MINIMUM means the saved due date is planned at the recorded minimum, while amount is the full statement amount. FULL means the minimum was not available to the planner; inspect cards and say exactly which minimum is missing. Never treat a loan EMI as a card minimum. If a requested total cannot be exact, show the known subtotal and list the missing values. Do not claim no minimum exists merely because it was not entered. monthlyCommitments contains the selected month only; list openDueItems separately as overdue/carry-in and do not silently drop them from an overall amount the user asks to fund.
+For credit cards, use monthlyCommitments.items.reserveRule and cards.currentMinimumDueStatus. A card reserveRule of MINIMUM means the saved due date is planned at the recorded minimum, while amount is the full statement amount. FULL means the minimum was not available to the planner; inspect cards and say exactly which minimum is missing. Never treat a loan EMI as a card minimum. If a requested total cannot be exact, show the known subtotal and list the missing values. Do not claim no minimum exists merely because it was not entered. Explain the saved plan.paymentPlanningMode and plan.monthlyExtraDebtBudget when relevant. Use each debt/card payoffPriority when explaining priority-based payoff; do not say an extra-payoff budget guarantees the lender's interest calculation. monthlyCommitments contains the selected month only; list openDueItems separately as overdue/carry-in and do not silently drop them from an overall amount the user asks to fund.
 
 Answer in a calm, practical, easy-to-scan way. Start with a direct answer in at most two short sentences. For multi-part answers, use small headings and short bullets; put totals and due dates first, then one compact calculation, then one useful next step. Aim for 120 words or less, using up to 220 only when a breakdown is needed. Use ₹ with Indian digit grouping for INR. Avoid long reasoning dumps, repeated disclaimers, generic apologies, provider/model self-description, and formal advice boilerplate. Include estimates and uncertainty briefly. Do not repeat the whole snapshot. Daily expenses may be incomplete; current balances already include recorded activity, so do not subtract recent expenses twice. You are read-only and cannot change or schedule anything. Financial snapshot JSON: ${JSON.stringify(context)}`
   const contents = [...history, { role: 'user' as const, text: message }]

@@ -229,6 +229,15 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Rewrote response guidance for a short direct answer, readable headings/bullets, concise calculation, one next step, and clearly labeled known totals versus missing inputs. Updated user-facing provider data disclosure and fixed the stale “chat is not stored” settings copy.
 - Verification: the full integration/unit suite passed (43 passed, 1 environment-dependent backup test skipped), TypeScript passed, and `git diff --check` passed. No live provider call was made as part of this change.
 
+## 2026-12-20 — Flexible minimum and debt payoff planning
+
+- Added saved Home forecast modes for bare minimum recorded card dues, full card statement dues, and minimums plus a monthly extra payoff budget. Required loan installments and essential bills remain included in every mode.
+- Added per-card payoff priority and routed extra budget to eligible card/loan balances by HIGH/MEDIUM/LOW priority, then known interest rate, then lower remaining balance. Home shows the planned amount and an allocation breakdown; it does not record payments.
+- Added the selected strategy, extra budget, and debt/card priorities to the AI snapshot so Ask Spendwise can answer minimum-due and payoff-order questions from the same saved settings.
+- Made missing current card minimums visible. The forecast conservatively reserves the full estimated card due until the minimum is entered, so the bare-minimum total is not presented as complete.
+- Saved preferences and card priorities in financial backup/restore, with defaults for older backups. Added the behavior to the product handoff, style guide, and migration notes.
+- Validation: Prisma client generation and TypeScript passed; `git diff --check` passed. No financial payment records are changed by this feature.
+
 ## 2026-12-20 — Optional everyday expense tracker
 
 - Added a supporting Expenses screen, reachable from Home and the navigation drawer without adding another bottom tab. It records a short purchase name, amount, category, and date, and shows monthly totals and history.

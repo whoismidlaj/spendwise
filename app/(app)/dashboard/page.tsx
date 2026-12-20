@@ -10,10 +10,11 @@ import { DashboardQuickAccess } from '@/components/dashboard/DashboardQuickAcces
 import { DashboardSetupGuide } from '@/components/dashboard/DashboardSetupGuide'
 import { DashboardDebtProgress } from '@/components/dashboard/DashboardDebtProgress'
 import { DashboardUpcoming, type PlanItem } from '@/components/dashboard/DashboardUpcoming'
+import { PaymentStrategy } from '@/components/dashboard/PaymentStrategy'
 import { formatCurrency } from '@/lib/currency'
 import type { DebtOverview } from '@/lib/debt-overview'
 
-type Plan = { setup: { hasAccount: boolean; hasMonthlyIncome: boolean }; debtOverview: DebtOverview; unconfirmedIncome?: { name: string; date: string; amount: number }[]; items: PlanItem[]; summary: { bankBalance: number; openingBalance: number; expectedIncome: number; requiredPayments: number; optionalPayments: number; plannedSavings: number; cashBuffer: number; safeToSpend: number; lowestProjectedBalance: number } }
+type Plan = { setup: { hasAccount: boolean; hasMonthlyIncome: boolean }; debtOverview: DebtOverview; unconfirmedIncome?: { name: string; date: string; amount: number }[]; items: PlanItem[]; summary: { bankBalance: number; openingBalance: number; expectedIncome: number; requiredPayments: number; optionalPayments: number; plannedSavings: number; cashBuffer: number; safeToSpend: number; lowestProjectedBalance: number; paymentPlanningMode: 'MINIMUMS_ONLY' | 'FULL_CARD_DUES' | 'PRIORITY_PAYOFF'; monthlyExtraDebtBudget: number; extraDebtRequested: number; extraDebtAllocated: number; priorityAllocations: { name: string; amount: number; priority: string; interestRate: number }[]; minimumDueMissing: string[] } }
 
 export default function DashboardPage() {
   const [plan, setPlan] = useState<Plan | null>(null)
@@ -21,6 +22,7 @@ export default function DashboardPage() {
   const [loadedPeriod, setLoadedPeriod] = useState<'month' | 'next'>('month')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     setError('')
@@ -41,7 +43,7 @@ export default function DashboardPage() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [period])
+  }, [period, refreshKey])
   if (!plan && error) return <div className="mx-auto max-w-2xl p-5"><Card className="p-5 text-danger">{error}</Card></div>
   if (!plan) return <div className="grid min-h-64 place-items-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" /></div>
 
@@ -70,6 +72,7 @@ export default function DashboardPage() {
 
     {error && <Card className="p-4 text-danger">{error}</Card>}
     <DashboardHero period={period} updating={loading} onPeriodChange={setPeriod} summary={summary} required={required} overdueCount={overdue.length} paymentCount={payments.length} />
+    <PaymentStrategy summary={summary} onSaved={() => setRefreshKey(key => key + 1)} />
     <DashboardSetupGuide setup={plan.setup} />
 
     <DashboardNextSteps steps={steps} lowestBalance={steps.length ? summary.lowestProjectedBalance : Number.POSITIVE_INFINITY} />

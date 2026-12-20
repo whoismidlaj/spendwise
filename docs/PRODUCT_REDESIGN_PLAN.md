@@ -163,6 +163,8 @@ Planning rules:
 - Treat card statement amount, minimum due, used limit, and available limit as different values.
 - Show both required commitments and optional commitments; do not hide optional commitments inside the safe-to-spend calculation without telling the user.
 - Allow the user to set a cash buffer and savings target, with the calculation visible.
+- Let the user choose a saved monthly payment view: minimum recorded card dues, full card statements, or minimums plus a monthly extra debt budget. All non-card essential commitments remain due in each view. Priority payoff uses each debt/card priority, known APR, then remaining balance; it is only a plan and does not mark payments as paid.
+- Call out cards with missing minimum-due data and use the full estimated amount as a conservative fallback until the user enters the statement minimum.
 
 Recommended safe-to-spend calculation:
 

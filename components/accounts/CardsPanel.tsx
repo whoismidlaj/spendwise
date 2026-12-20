@@ -10,7 +10,7 @@ import { api, errorMessage } from '@/lib/client-api'
 import { formatCurrency } from '@/lib/currency'
 import type { Account } from './BankAccountsPanel'
 
-export interface CreditCard { id: string; name: string; bank: string; institution: InstitutionId; totalLimit: number; usedLimit: number; dueAmount: number; minimumDue: number; expectedDue: number | null; billDueDate: string | null; dueDate: number; statementDate: number; color: string; type: 'CARD' | 'PAYLATER' }
+export interface CreditCard { id: string; name: string; bank: string; institution: InstitutionId; totalLimit: number; usedLimit: number; dueAmount: number; minimumDue: number; paymentPriority: 'LOW' | 'MEDIUM' | 'HIGH'; expectedDue: number | null; billDueDate: string | null; dueDate: number; statementDate: number; color: string; type: 'CARD' | 'PAYLATER' }
 type CardBill = { id: string; dueDate: string; statementAmount: number; minimumDue: number; paidAmount: number; paidAt: string | null }
 
 const CARD_COLORS = ['#1a1a2e', '#003087', '#8b0000', '#1b4332', '#1e3a5f', '#2d1b69']
@@ -20,6 +20,7 @@ function CreditCardForm({ onSuccess, initial }: { onSuccess: () => void; initial
     name: initial?.name ?? '', bank: initial?.bank ?? '', institution: initial?.institution ?? inferInstitution(initial?.bank, 'card'),
     totalLimit: String(initial?.totalLimit ?? ''), usedLimit: String(initial?.usedLimit ?? ''),
     dueAmount: String(initial?.dueAmount ?? ''), minimumDue: String(initial?.minimumDue ?? ''),
+    paymentPriority: initial?.paymentPriority ?? 'MEDIUM',
     expectedDue: String(initial?.expectedDue ?? ''), billDueDate: initial?.billDueDate?.slice(0, 10) ?? '',
     dueDate: String(initial?.dueDate ?? ''), statementDate: String(initial?.statementDate ?? ''), color: initial?.color ?? CARD_COLORS[0],
     type: initial?.type ?? 'CARD' as 'CARD' | 'PAYLATER',
@@ -58,6 +59,10 @@ function CreditCardForm({ onSuccess, initial }: { onSuccess: () => void; initial
       {form.institution === 'OTHER' && <Input label="Provider name" value={form.bank} onChange={field('bank')} placeholder={payLater ? 'e.g. Amazon' : 'e.g. HDFC Bank'} required />}
       <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2"><Input label="Total limit" type="number" min="0" step="0.01" value={form.totalLimit} onChange={field('totalLimit')} required /><Input label="Amount used" type="number" min="0" step="0.01" value={form.usedLimit} onChange={field('usedLimit')} /></div>
       <Input label="Payment due day" type="number" min="1" max="31" value={form.dueDate} onChange={field('dueDate')} placeholder="e.g. 15" required />
+      <Select label="Payoff priority" value={form.paymentPriority} onChange={event => setForm(current => ({ ...current, paymentPriority: event.target.value as 'LOW' | 'MEDIUM' | 'HIGH' }))}>
+        <option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
+      </Select>
+      <p className="-mt-2 text-xs text-gray-500">Used when you choose priority based payoff in your monthly plan.</p>
       <p className="text-xs text-gray-500">You can update the current bill amount after your next statement arrives.</p>
       <button type="button" aria-expanded={showBillDetails} onClick={() => setShowBillDetails(value => !value)} className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-surface-offset px-3 text-left text-sm font-semibold"><span>{showBillDetails ? 'Hide bill details' : 'Add bill details (optional)'}</span><span aria-hidden className="text-lg font-normal text-gray-400">{showBillDetails ? '−' : '+'}</span></button>
       {showBillDetails && <div className="space-y-4 rounded-xl border border-border p-3">
@@ -149,7 +154,7 @@ export function CardsPanel() {
             </dl>
             <p className="mt-3 text-sm text-gray-700">Expected due: {formatCurrency(card.expectedDue ?? Math.max(0, card.usedLimit))} <span className="text-xs text-gray-400">({card.expectedDue === null ? 'from usage' : 'manual estimate'})</span></p>
             {card.billDueDate && <p className="text-xs text-gray-400">Current bill due: {new Date(card.billDueDate).toLocaleDateString('en-IN')}</p>}
-            <p className="mt-2 text-center text-xs text-gray-400">Due on the {card.dueDate}th · statement on the {card.statementDate}th</p>
+            <p className="mt-2 text-center text-xs text-gray-400">Due on the {card.dueDate}th · statement on the {card.statementDate}th · {card.paymentPriority.toLowerCase()} payoff priority</p>
           </Card>
         )
       })}

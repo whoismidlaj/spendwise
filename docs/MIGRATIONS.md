@@ -19,6 +19,10 @@ The expense category migration adds a nullable `Transaction.category` field. Exi
 
 `AI_KEY_ENCRYPTION_SECRET` should be a stable random secret generated with `openssl rand -hex 32`. The app encrypts saved provider keys at rest with AES-256-GCM. If the variable is unset, `NEXTAUTH_SECRET` is used as a fallback. Keep the configured secret stable: changing it makes previously saved keys unreadable, so affected users must save their key again. Provider keys and chat history are not included in financial backups. AI conversations are saved to each user's account and can be deleted from Recent chats.
 
+## Payment planning preferences
+
+The payment planning migration adds a per-user forecast mode and monthly extra payoff budget, plus a priority setting for each card. Existing users default to minimum recorded card dues; if a card's current minimum is missing, the forecast retains the full estimated bill and reports the missing value. These fields are included in financial backup/restore; older backups restore with the defaults.
+
 ## When a migration fails
 
 `docker-entrypoint.sh` runs with `set -e`, so a failed `prisma migrate deploy` stops the container before the new app starts; the previous release keeps serving if it is still running.

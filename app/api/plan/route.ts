@@ -16,6 +16,7 @@ type FlowItem = {
   source: string
   amount: number
   reservedAmount: number
+  plannedExtraAmount?: number
   isEssential: boolean
   status: 'EXPECTED' | 'RECEIVED' | 'PAID' | 'OVERDUE'
   accountName?: string
@@ -23,6 +24,9 @@ type FlowItem = {
   sourceType?: string
   sourceId?: string
   occurrenceId?: string
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH'
+  interestRate?: number
+  remainingBalance?: number
 }
 
 export async function GET(req: NextRequest) {
@@ -39,12 +43,13 @@ export async function GET(req: NextRequest) {
   const generationStart = monthStart
   const lookbackStart = new Date(now.getFullYear(), now.getMonth() - OVERDUE_LOOKBACK_MONTHS, 1)
   const months = monthsInRange(generationStart, end)
-  const [user, accounts, incomeSources, savingsGoals, debts] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: session.user.id }, select: { cashBuffer: true } }),
+  const [user, accounts, incomeSources, savingsGoals, debts, cards] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: session.user.id }, select: { cashBuffer: true, paymentPlanningMode: true, monthlyExtraDebtBudget: true } }),
     prisma.account.findMany({ where: { userId: session.user.id, isActive: true }, select: { id: true, name: true, balance: true } }),
     prisma.incomeSource.findMany({ where: { userId: session.user.id, isActive: true }, include: { account: { select: { name: true } }, occurrences: true } }),
     prisma.savingsGoal.findMany({ where: { userId: session.user.id, isActive: true }, select: { targetAmount: true, currentAmount: true, monthlyContribution: true } }),
     prisma.debt.findMany({ where: { userId: session.user.id, direction: 'BORROWED' }, include: { payments: true } }),
+    prisma.creditCard.findMany({ where: { userId: session.user.id, isActive: true }, select: { id: true, paymentPriority: true, usedLimit: true } }),
   ])
   const items: FlowItem[] = []
   const unconfirmedIncome: { sourceId: string; name: string; date: Date; amount: number }[] = []
@@ -65,6 +70,8 @@ export async function GET(req: NextRequest) {
   }
   // Payments come from the shared obligation service; paid ones are already in bank balances.
   const obligations = await loadObligations(prisma, session.user.id, { from: lookbackStart, to: end, now })
+  const debtById = new Map(debts.map(debt => [debt.id, debt]))
+  const cardById = new Map(cards.map(card => [card.id, card]))
   for (const obligation of obligations) {
     if (obligation.status === 'PAID') continue
     items.push({
@@ -73,7 +80,35 @@ export async function GET(req: NextRequest) {
       amount: obligation.amount, reservedAmount: obligation.reservedAmount, reserves: obligation.reserves, isEssential: obligation.isRequired,
       status: obligation.status === 'OVERDUE' ? 'OVERDUE' : 'EXPECTED', accountName: obligation.accountName,
       sourceType: obligation.sourceType, sourceId: obligation.sourceId, occurrenceId: obligation.occurrenceId,
+      priority: obligation.sourceType === 'CARD' ? cardById.get(obligation.sourceId)?.paymentPriority : debtById.get(obligation.sourceId)?.priority,
+      interestRate: obligation.sourceType === 'CARD' ? 0 : Number(debtById.get(obligation.sourceId)?.interestRate ?? 0),
+      remainingBalance: obligation.sourceType === 'CARD' ? Number(cardById.get(obligation.sourceId)?.usedLimit ?? 0) : Number(debtById.get(obligation.sourceId)?.remaining ?? 0),
     })
+  }
+  const planningMode = user.paymentPlanningMode
+  if (planningMode === 'FULL_CARD_DUES') {
+    for (const item of items) if (item.kind === 'PAYMENT' && item.sourceType === 'CARD') { item.reservedAmount = item.amount; item.reserves = 'FULL' }
+  }
+  const minimumDueMissing = items.filter(item => item.kind === 'PAYMENT' && item.sourceType === 'CARD' && item.status !== 'PAID' && item.reserves !== 'MINIMUM').map(item => item.name)
+  const priorityAllocations: { name: string; amount: number; priority: string; interestRate: number }[] = []
+  let extraDebtRequested = planningMode === 'PRIORITY_PAYOFF' ? Number(user.monthlyExtraDebtBudget) : 0
+  let extraDebtAllocated = 0
+  if (planningMode === 'PRIORITY_PAYOFF' && extraDebtRequested > 0) {
+    const priorityRank = { HIGH: 0, MEDIUM: 1, LOW: 2 }
+    const candidates = items.filter(item => item.kind === 'PAYMENT' && item.status !== 'PAID' && (item.sourceType === 'CARD' || item.sourceType === 'LOAN' || item.sourceType === 'DEBT'))
+      .sort((a, b) => priorityRank[a.priority ?? 'MEDIUM'] - priorityRank[b.priority ?? 'MEDIUM'] || (b.interestRate ?? 0) - (a.interestRate ?? 0) || (a.remainingBalance ?? 0) - (b.remainingBalance ?? 0) || a.date.getTime() - b.date.getTime())
+    let remaining = Math.round(extraDebtRequested * 100)
+    for (const item of candidates) {
+      if (item.date < start || item.date >= endExclusive || remaining <= 0) continue
+      const cap = Math.max(0, Math.round((item.remainingBalance ?? item.amount) * 100) - Math.round(item.reservedAmount * 100))
+      const extra = Math.min(cap, remaining)
+      if (!extra) continue
+      item.plannedExtraAmount = extra / 100
+      item.reservedAmount += item.plannedExtraAmount
+      remaining -= extra
+      extraDebtAllocated += item.plannedExtraAmount
+      priorityAllocations.push({ name: item.name, amount: item.plannedExtraAmount, priority: item.priority ?? 'MEDIUM', interestRate: item.interestRate ?? 0 })
+    }
   }
   items.sort((a, b) => a.date.getTime() - b.date.getTime() || (a.kind === 'PAYMENT' ? -1 : 1))
   const selectedItems = period === 'next' ? items.filter(item => item.date >= start) : items
@@ -110,6 +145,6 @@ export async function GET(req: NextRequest) {
     debtOverview,
     unconfirmedIncome,
     items: timeline,
-    summary: { bankBalance, openingBalance, expectedIncome, receivedIncome, requiredPayments, optionalPayments, plannedSavings, cashBuffer, safeToSpend: openingBalance + expectedIncome - requiredPayments - plannedSavings - cashBuffer, lowestProjectedBalance: lowest, shortfall: Math.max(0, cashBuffer - lowest) },
+    summary: { bankBalance, openingBalance, expectedIncome, receivedIncome, requiredPayments, optionalPayments, plannedSavings, cashBuffer, paymentPlanningMode: planningMode, monthlyExtraDebtBudget: Number(user.monthlyExtraDebtBudget), extraDebtRequested, extraDebtAllocated, priorityAllocations, minimumDueMissing, safeToSpend: openingBalance + expectedIncome - requiredPayments - plannedSavings - cashBuffer, lowestProjectedBalance: lowest, shortfall: Math.max(0, cashBuffer - lowest) },
   }))
 }

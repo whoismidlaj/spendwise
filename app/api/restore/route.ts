@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     const result = await prisma.$transaction(async tx => {
       const settings = parsed.backup.settings
       if (settings) {
-        await tx.user.update({ where: { id: userId }, data: { ...(settings.currency && { currency: settings.currency }), ...(typeof settings.cashBuffer === 'number' && settings.cashBuffer >= 0 && { cashBuffer: settings.cashBuffer }) } })
+        await tx.user.update({ where: { id: userId }, data: { ...(settings.currency && { currency: settings.currency }), ...(typeof settings.cashBuffer === 'number' && settings.cashBuffer >= 0 && { cashBuffer: settings.cashBuffer }), ...(settings.paymentPlanningMode && { paymentPlanningMode: settings.paymentPlanningMode }), ...(typeof settings.monthlyExtraDebtBudget === 'number' && settings.monthlyExtraDebtBudget >= 0 && { monthlyExtraDebtBudget: settings.monthlyExtraDebtBudget }) } })
       }
       // Clear this user's data, children before parents.
       await tx.cardPayment.deleteMany({ where: { creditCard: { userId } } })
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
       const { backup, remapped } = remapConflicts(source, conflicts)
 
       for (const item of backup.accounts) await tx.account.create({ data: { id: item.id, userId, name: item.name, type: item.type, balance: item.balance, color: item.color, institution: item.institution, isActive: item.isActive, createdAt: when(item.createdAt) } })
-      for (const item of backup.creditCards) await tx.creditCard.create({ data: { id: item.id, userId, name: item.name, bank: item.bank, institution: item.institution, totalLimit: item.totalLimit, usedLimit: item.usedLimit, dueAmount: item.dueAmount, expectedDue: item.expectedDue, billDueDate: when(item.billDueDate) ?? null, minimumDue: item.minimumDue, dueDate: item.dueDate, statementDate: item.statementDate, color: item.color, type: item.type, isActive: item.isActive, reminderDays: item.reminderDays, createdAt: when(item.createdAt) } })
+      for (const item of backup.creditCards) await tx.creditCard.create({ data: { id: item.id, userId, name: item.name, bank: item.bank, institution: item.institution, totalLimit: item.totalLimit, usedLimit: item.usedLimit, dueAmount: item.dueAmount, expectedDue: item.expectedDue, billDueDate: when(item.billDueDate) ?? null, minimumDue: item.minimumDue, paymentPriority: item.paymentPriority, dueDate: item.dueDate, statementDate: item.statementDate, color: item.color, type: item.type, isActive: item.isActive, reminderDays: item.reminderDays, createdAt: when(item.createdAt) } })
       for (const item of backup.cardBills) await tx.cardBill.create({ data: { id: item.id, creditCardId: item.creditCardId, statementDate: when(item.statementDate) ?? null, dueDate: new Date(item.dueDate), statementAmount: item.statementAmount, minimumDue: item.minimumDue, paidAmount: item.paidAmount, paidAt: when(item.paidAt) ?? null, createdAt: when(item.createdAt) } })
       for (const item of backup.debts) {
         await tx.debt.create({ data: {
