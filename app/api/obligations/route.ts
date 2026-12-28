@@ -28,7 +28,10 @@ export async function GET(req: NextRequest) {
     total: items.reduce((sum, item) => sum + item.amount, 0),
     // Includes part payments on card bills that are still open.
     paid: items.reduce((sum, item) => sum + (item.status === 'PAID' ? item.amount : item.paidAmount ?? 0), 0),
-    remaining: items.filter(item => item.status !== 'PAID').reduce((sum, item) => sum + item.amount, 0),
+    // Same as planned, but with card bills in full.
+    remaining: items.filter(item => item.status !== 'PAID').reduce((sum, item) => sum + (item.cover ? item.plannedAmount : item.amount), 0),
+    // Unpaid amounts other people cover, left out of remaining and planned.
+    forOthers: items.filter(item => item.cover && item.status !== 'PAID').reduce((sum, item) => sum + item.amount - item.plannedAmount, 0),
     planned: items.filter(item => item.status !== 'PAID').reduce((sum, item) => sum + item.plannedAmount, 0),
     overdueCount: items.filter(item => item.status === 'OVERDUE').length,
   }

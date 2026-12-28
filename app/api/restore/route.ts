@@ -67,10 +67,12 @@ export async function POST(req: NextRequest) {
         incomeOccurrence: await existing(source.incomeSources.flatMap(item => item.occurrences.map(row => row.id)), ids => tx.incomeOccurrence.findMany({ where: { id: { in: ids } }, select: { id: true } })),
         paymentPlan: await existing(source.paymentPlans.map(item => item.id), ids => tx.paymentPlan.findMany({ where: { id: { in: ids } }, select: { id: true } })),
         paymentPlanOccurrence: await existing(source.paymentPlans.flatMap(item => item.payments.map(row => row.id)), ids => tx.paymentPlanOccurrence.findMany({ where: { id: { in: ids } }, select: { id: true } })),
+        reimbursement: await existing([...source.debts, ...source.paymentPlans].flatMap(item => item.reimbursements.map(row => row.id)), ids => tx.reimbursement.findMany({ where: { id: { in: ids } }, select: { id: true } })),
         ledger: await existing(source.paymentLedger.map(item => item.id), ids => tx.transaction.findMany({ where: { id: { in: ids } }, select: { id: true } })),
       }
       const { backup, remapped } = remapConflicts(source, conflicts)
 
+      const receipts = (rows: typeof backup.debts[number]['reimbursements']) => rows.map(row => ({ id: row.id, occurrenceKey: row.occurrenceKey, amount: row.amount, receivedDate: new Date(row.receivedDate), accountId: row.accountId, transactionId: row.transactionId, createdAt: when(row.createdAt) }))
       for (const item of backup.accounts) await tx.account.create({ data: { id: item.id, userId, name: item.name, type: item.type, balance: item.balance, color: item.color, institution: item.institution, isActive: item.isActive, createdAt: when(item.createdAt) } })
       for (const item of backup.creditCards) await tx.creditCard.create({ data: { id: item.id, userId, name: item.name, bank: item.bank, institution: item.institution, totalLimit: item.totalLimit, usedLimit: item.usedLimit, dueAmount: item.dueAmount, expectedDue: item.expectedDue, billDueDate: when(item.billDueDate) ?? null, minimumDue: item.minimumDue, paymentPriority: item.paymentPriority, dueDate: item.dueDate, statementDate: item.statementDate, color: item.color, type: item.type, isActive: item.isActive, reminderDays: item.reminderDays, createdAt: when(item.createdAt) } })
       for (const item of backup.cardBills) await tx.cardBill.create({ data: { id: item.id, creditCardId: item.creditCardId, statementDate: when(item.statementDate) ?? null, dueDate: new Date(item.dueDate), statementAmount: item.statementAmount, minimumDue: item.minimumDue, paidAmount: item.paidAmount, paidAt: when(item.paidAt) ?? null, createdAt: when(item.createdAt) } })
@@ -80,6 +82,8 @@ export async function POST(req: NextRequest) {
           isRecurring: item.isRecurring, paymentDate: item.paymentDate, paymentAmount: item.paymentAmount, totalInstallments: item.totalInstallments, startDate: when(item.startDate) ?? null,
           totalRepaymentAmount: item.totalRepaymentAmount, totalInterestAmount: item.totalInterestAmount, installmentSchedule: item.installmentSchedule ?? undefined,
           deadline: when(item.deadline) ?? null, priority: item.priority, description: item.description, isActive: item.isActive, createdAt: when(item.createdAt),
+          coveredBy: item.coveredBy, coveredAmount: item.coveredAmount, coverMode: item.coverMode, coveredFrom: when(item.coveredFrom) ?? null,
+          reimbursements: { create: receipts(item.reimbursements) },
           payments: { create: item.payments.map(payment => ({ id: payment.id, amount: payment.amount, principalAmount: payment.principalAmount, interestAmount: payment.interestAmount, installmentNumber: payment.installmentNumber, scheduledDueDate: when(payment.scheduledDueDate) ?? null, transactionId: payment.transactionId, paidDate: new Date(payment.paidDate), accountId: payment.accountId })) },
         } })
       }
@@ -96,6 +100,8 @@ export async function POST(req: NextRequest) {
         await tx.paymentPlan.create({ data: {
           id: item.id, userId, accountId: item.accountId, name: item.name, type: item.type, amount: item.amount, dueDay: item.dueDay, isEssential: item.isEssential, isActive: item.isActive,
           startDate: new Date(item.startDate), endDate: when(item.endDate) ?? null, archivedAt: when(item.archivedAt) ?? null, notes: item.notes, createdAt: when(item.createdAt),
+          coveredBy: item.coveredBy, coveredAmount: item.coveredAmount, coverMode: item.coverMode, coveredFrom: when(item.coveredFrom) ?? null,
+          reimbursements: { create: receipts(item.reimbursements) },
           payments: { create: item.payments.map(row => ({ id: row.id, dueDate: new Date(row.dueDate), amount: row.amount, paidAt: when(row.paidAt) ?? null, accountId: row.accountId, transactionId: row.transactionId, createdAt: when(row.createdAt) })) },
         } })
       }

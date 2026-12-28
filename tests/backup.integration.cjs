@@ -104,7 +104,7 @@ test('current JSON backup restores all monthly-planning data', async () => {
     const backupResponse = await backupRoute.GET()
     assert.equal(backupResponse.status, 200)
     const backup = await backupResponse.json()
-    assert.equal(backup.version, '3.2')
+    assert.equal(backup.version, '3.3')
     assert.equal(backup.schema, 'monthly-planning')
     assert.equal(backup.categories, undefined)
     assert.equal(backup.budgets, undefined)

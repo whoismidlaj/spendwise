@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma, toJson } from '@/lib/prisma'
+import { coverData, coverFields } from '@/lib/cover'
+import { now } from '@/lib/clock'
 import { z } from 'zod'
 
 export const paymentPlanSchema = z.object({
@@ -16,6 +18,7 @@ export const paymentPlanSchema = z.object({
   isActive: z.boolean().optional(),
   archived: z.boolean().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
+  ...coverFields,
 })
 
 // ?archived=1 returns every record; ?history=1 adds each record's paid occurrences.
@@ -38,7 +41,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   const data = parsed.data
   if (data.accountId && !await prisma.account.findFirst({ where: { id: data.accountId, userId: session.user.id, isActive: true } })) return NextResponse.json({ error: 'Payment account not found' }, { status: 404 })
-  const { archived, ...planData } = data
-  const plan = await prisma.paymentPlan.create({ data: { ...planData, accountId: data.accountId || null, archivedAt: archived ? new Date() : null, startDate: data.startDate ? new Date(data.startDate) : new Date(), endDate: data.endDate ? new Date(data.endDate) : null, userId: session.user.id } })
+  const { archived, coveredBy, coveredAmount, coverMode, coveredFrom, ...planData } = data
+  const plan = await prisma.paymentPlan.create({ data: { ...planData, ...coverData({ coveredBy, coveredAmount, coverMode, coveredFrom }, now()), accountId: data.accountId || null, archivedAt: archived ? new Date() : null, startDate: data.startDate ? new Date(data.startDate) : new Date(), endDate: data.endDate ? new Date(data.endDate) : null, userId: session.user.id } })
   return NextResponse.json(toJson(plan), { status: 201 })
 }

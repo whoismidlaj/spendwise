@@ -117,7 +117,7 @@ test('debt overview totals active borrowed principal and principal paid in the s
     monthlyPayments: 150,
     principalReduced: 250,
     scheduledFutureInterest: 0,
-    scheduledFuturePayable: 0,
+    scheduledFuturePayable: 0, forOthers: { count: 0, principalOutstanding: 0, monthlyPayments: 0 },
   })
 })
 

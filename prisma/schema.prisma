@@ -210,12 +210,38 @@ model PaymentPlan {
   // Archived records leave Payments and the forecast; history stays viewable.
   archivedAt  DateTime?
   notes       String?
+  // Set when someone else pays this back to the user; see lib/cover.ts.
+  coveredBy     String?
+  coveredAmount Decimal?  @db.Decimal(15, 2)
+  coverMode     String    @default("EXCLUDE")
+  coveredFrom   DateTime?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
   user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   account    Account?              @relation(fields: [accountId], references: [id], onDelete: SetNull)
   payments   PaymentPlanOccurrence[]
+  reimbursements Reimbursement[]
+}
+
+// Money received from the person who covers a loan installment or recurring payment.
+model Reimbursement {
+  id            String   @id @default(cuid())
+  debtId        String?
+  paymentPlanId String?
+  // Installment number, or YYYY-MM for payments that repeat monthly.
+  occurrenceKey String
+  amount        Decimal  @db.Decimal(15, 2)
+  receivedDate  DateTime
+  accountId     String?
+  transactionId String?
+  createdAt     DateTime @default(now())
+
+  debt        Debt?        @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  paymentPlan PaymentPlan? @relation(fields: [paymentPlanId], references: [id], onDelete: Cascade)
+
+  @@index([debtId])
+  @@index([paymentPlanId])
 }
 
 model PaymentPlanOccurrence {
@@ -376,8 +402,15 @@ model Debt {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
+  // Set when someone else pays this back to the user; see lib/cover.ts.
+  coveredBy     String?
+  coveredAmount Decimal?  @db.Decimal(15, 2)
+  coverMode     String    @default("EXCLUDE")
+  coveredFrom   DateTime?
+
   user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   payments      DebtPayment[]
+  reimbursements Reimbursement[]
 }
 
 model DebtPayment {

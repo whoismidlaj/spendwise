@@ -118,6 +118,15 @@
   button, input, select, textarea {
     -webkit-appearance: none;
   }
+  /* Without the native look, checkboxes and radios have nothing visible to draw. */
+  input[type="checkbox"], input[type="radio"] {
+    -webkit-appearance: auto;
+    appearance: auto;
+    accent-color: var(--accent);
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+  }
   body { overscroll-behavior-y: none; }
   a, button { user-select: none; -webkit-user-select: none; }
   input, textarea { user-select: text; -webkit-user-select: text; }

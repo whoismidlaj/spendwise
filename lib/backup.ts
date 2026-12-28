@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { isSupportedCurrency } from './currency'
 
 export const BACKUP_FORMAT = 'spendwise-backup'
-export const CURRENT_BACKUP_VERSION = '3.2'
+export const CURRENT_BACKUP_VERSION = '3.3'
 
 export class BackupError extends Error {
   constructor(message: string, public details: string[] = [], public status = 400) { super(message) }
@@ -35,13 +35,18 @@ const debtPayment = z.object({
   id, amount: num, principalAmount: optNum, interestAmount: optNum, installmentNumber: z.number().int().nullish().transform(value => value ?? null),
   scheduledDueDate: optDate, transactionId: optId, paidDate: dateString, accountId: optId,
 })
+const reimbursement = z.object({ id, occurrenceKey: z.string().min(1), amount: num, receivedDate: dateString, accountId: optId, transactionId: optId, createdAt: optDate })
+const cover = {
+  coveredBy: z.string().nullish().transform(value => value || null), coveredAmount: optNum, coverMode: z.enum(['EXCLUDE', 'UNTIL_RECEIVED']).default('EXCLUDE'), coveredFrom: optDate,
+  reimbursements: z.array(reimbursement).default([]),
+}
 const debt = z.object({
   id, name: z.string(), direction: z.enum(['BORROWED', 'LENT']).default('BORROWED'), type: z.enum(['PERSONAL', 'LOAN', 'CREDIT_LINE', 'PAY_LATER']),
   amount: num, remaining: num, interestRate: num.default(0), isRecurring: z.boolean().default(false), paymentDate: z.number().int().nullish().transform(value => value ?? null),
   paymentAmount: optNum, totalInstallments: z.number().int().nullish().transform(value => value ?? null), startDate: optDate,
   totalRepaymentAmount: optNum, totalInterestAmount: optNum, installmentSchedule: z.array(installment).nullish().transform(value => value ?? null),
   deadline: optDate, priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'), description: z.string().nullish().transform(value => value ?? null),
-  isActive: z.boolean().default(true), createdAt: optDate, payments: z.array(debtPayment).default([]),
+  isActive: z.boolean().default(true), createdAt: optDate, payments: z.array(debtPayment).default([]), ...cover,
 })
 const incomeOccurrence = z.object({ id, expectedDate: dateString, expectedAmount: num, actualAmount: optNum, receivedAt: optDate, status: z.enum(['EXPECTED', 'RECEIVED', 'SKIPPED']).default('EXPECTED'), notes: z.string().nullish().transform(value => value ?? null), createdAt: optDate })
 const incomeSource = z.object({
@@ -53,7 +58,7 @@ const planOccurrence = z.object({ id, dueDate: dateString, amount: num, paidAt: 
 const paymentPlan = z.object({
   id, accountId: optId, name: z.string(), type: z.enum(['RENT', 'UTILITY', 'SUBSCRIPTION', 'INSURANCE', 'FAMILY', 'SAVINGS', 'OTHER']).default('OTHER'), amount: num, dueDay: z.number().int().min(1).max(31),
   isEssential: z.boolean().default(true), isActive: z.boolean().default(true), startDate: dateString, endDate: optDate, archivedAt: optDate, notes: z.string().nullish().transform(value => value ?? null), createdAt: optDate,
-  payments: z.array(planOccurrence).default([]),
+  payments: z.array(planOccurrence).default([]), ...cover,
 })
 const ledgerEntry = z.object({
   id, accountId: optId, toAccountId: optId, creditCardId: optId, managedPayment: z.boolean().default(false), category: z.string().nullish().transform(value => value ?? null), type: z.enum(['INCOME', 'EXPENSE', 'TRANSFER']), amount: num,
@@ -67,14 +72,15 @@ const backupBody = z.object({
 })
 export type Backup = z.infer<typeof backupBody>
 
-export type RestoreCounts = Record<'accounts' | 'creditCards' | 'cardBills' | 'cardPayments' | 'debts' | 'debtPayments' | 'incomeSources' | 'incomeOccurrences' | 'paymentPlans' | 'paymentPlanOccurrences' | 'ledgerEntries', number>
+export type RestoreCounts = Record<'accounts' | 'creditCards' | 'cardBills' | 'cardPayments' | 'debts' | 'debtPayments' | 'incomeSources' | 'incomeOccurrences' | 'paymentPlans' | 'paymentPlanOccurrences' | 'reimbursements' | 'ledgerEntries', number>
 
 export function countBackup(backup: Backup): RestoreCounts {
   return {
     accounts: backup.accounts.length, creditCards: backup.creditCards.length, cardBills: backup.cardBills.length, cardPayments: backup.cardPayments.length,
     debts: backup.debts.length, debtPayments: backup.debts.reduce((total, item) => total + item.payments.length, 0),
     incomeSources: backup.incomeSources.length, incomeOccurrences: backup.incomeSources.reduce((total, item) => total + item.occurrences.length, 0),
-    paymentPlans: backup.paymentPlans.length, paymentPlanOccurrences: backup.paymentPlans.reduce((total, item) => total + item.payments.length, 0), ledgerEntries: backup.paymentLedger.length,
+    paymentPlans: backup.paymentPlans.length, paymentPlanOccurrences: backup.paymentPlans.reduce((total, item) => total + item.payments.length, 0),
+    reimbursements: [...backup.debts, ...backup.paymentPlans].reduce((total, item) => total + item.reimbursements.length, 0), ledgerEntries: backup.paymentLedger.length,
   }
 }
 
@@ -214,6 +220,11 @@ export function validateBackup(backup: Backup, warnings: string[]): string[] {
       dueDates.add(key)
     }
   }
+  unique('reimbursement', [...backup.debts, ...backup.paymentPlans].flatMap(item => item.reimbursements))
+  for (const item of [...backup.debts, ...backup.paymentPlans]) for (const receipt of item.reimbursements) {
+    if (receipt.accountId && !accountIds.has(receipt.accountId)) errors.push(`Money received for "${item.name}" refers to a missing account`)
+    if (receipt.amount <= 0) errors.push(`Money received for "${item.name}" must be more than zero`)
+  }
   for (const item of backup.debts) {
     if (item.remaining < -SLACK || item.remaining > item.amount + SLACK) errors.push(`Loan "${item.name}": outstanding principal must be between 0 and the original principal`)
     const installments = new Set<number>()
@@ -241,7 +252,7 @@ export function validateBackup(backup: Backup, warnings: string[]): string[] {
 }
 
 // Ids already used by another user's data are replaced consistently, so a backup can move between accounts.
-export type IdConflicts = Partial<Record<'account' | 'card' | 'cardBill' | 'cardPayment' | 'debt' | 'debtPayment' | 'incomeSource' | 'incomeOccurrence' | 'paymentPlan' | 'paymentPlanOccurrence' | 'ledger', Set<string>>>
+export type IdConflicts = Partial<Record<'account' | 'card' | 'cardBill' | 'cardPayment' | 'debt' | 'debtPayment' | 'incomeSource' | 'incomeOccurrence' | 'paymentPlan' | 'paymentPlanOccurrence' | 'reimbursement' | 'ledger', Set<string>>>
 
 const newId = () => `c${randomBytes(12).toString('hex')}`
 
@@ -255,15 +266,16 @@ export function remapConflicts(backup: Backup, conflicts: IdConflicts): { backup
     return map.get(value)!
   }
   const ref = (kind: keyof IdConflicts, value: string | null) => value ? pick(kind, value) : null
+  const receipts = (rows: Backup['debts'][number]['reimbursements']) => rows.map(row => ({ ...row, id: pick('reimbursement', row.id), accountId: ref('account', row.accountId), transactionId: ref('ledger', row.transactionId) }))
   const result: Backup = {
     ...backup,
     accounts: backup.accounts.map(item => ({ ...item, id: pick('account', item.id) })),
     creditCards: backup.creditCards.map(item => ({ ...item, id: pick('card', item.id) })),
     cardBills: backup.cardBills.map(item => ({ ...item, id: pick('cardBill', item.id), creditCardId: pick('card', item.creditCardId) })),
     cardPayments: backup.cardPayments.map(item => ({ ...item, id: pick('cardPayment', item.id), creditCardId: pick('card', item.creditCardId), cardBillId: ref('cardBill', item.cardBillId), accountId: ref('account', item.accountId), transactionId: ref('ledger', item.transactionId) })),
-    debts: backup.debts.map(item => ({ ...item, id: pick('debt', item.id), payments: item.payments.map(payment => ({ ...payment, id: pick('debtPayment', payment.id), accountId: ref('account', payment.accountId), transactionId: ref('ledger', payment.transactionId) })) })),
+    debts: backup.debts.map(item => ({ ...item, id: pick('debt', item.id), reimbursements: receipts(item.reimbursements), payments: item.payments.map(payment => ({ ...payment, id: pick('debtPayment', payment.id), accountId: ref('account', payment.accountId), transactionId: ref('ledger', payment.transactionId) })) })),
     incomeSources: backup.incomeSources.map(item => ({ ...item, id: pick('incomeSource', item.id), accountId: ref('account', item.accountId), occurrences: item.occurrences.map(occurrence => ({ ...occurrence, id: pick('incomeOccurrence', occurrence.id) })) })),
-    paymentPlans: backup.paymentPlans.map(item => ({ ...item, id: pick('paymentPlan', item.id), accountId: ref('account', item.accountId), payments: item.payments.map(occurrence => ({ ...occurrence, id: pick('paymentPlanOccurrence', occurrence.id), accountId: ref('account', occurrence.accountId), transactionId: ref('ledger', occurrence.transactionId) })) })),
+    paymentPlans: backup.paymentPlans.map(item => ({ ...item, id: pick('paymentPlan', item.id), accountId: ref('account', item.accountId), reimbursements: receipts(item.reimbursements), payments: item.payments.map(occurrence => ({ ...occurrence, id: pick('paymentPlanOccurrence', occurrence.id), accountId: ref('account', occurrence.accountId), transactionId: ref('ledger', occurrence.transactionId) })) })),
     paymentLedger: backup.paymentLedger.map(item => ({ ...item, id: pick('ledger', item.id), accountId: ref('account', item.accountId), toAccountId: ref('account', item.toAccountId), creditCardId: ref('card', item.creditCardId) })),
   }
   return { backup: result, remapped: Array.from(maps.values()).reduce((total, map) => total + map.size, 0) }

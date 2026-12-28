@@ -15,9 +15,17 @@ export type PlanItem = {
   reserves?: 'FULL' | 'MINIMUM' | 'NONE'
   plannedExtraAmount?: number
   projectedBalance: number
+  cover?: { by: string; mode: 'EXCLUDE' | 'UNTIL_RECEIVED'; share: number; received: number; outstanding: number }
 }
 
 const dateText = (date: string) => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+
+function coverText({ amount, cover }: PlanItem) {
+  if (!cover) return ''
+  if (cover.outstanding === 0) return `${cover.by} has paid you`
+  if (cover.mode === 'UNTIL_RECEIVED') return `For ${cover.by} · counted until they pay`
+  return amount > cover.share ? `Your share ${formatCurrency(amount - cover.share)}` : `For ${cover.by} · not counted`
+}
 
 export function DashboardUpcoming({ items }: { items: PlanItem[] }) {
   const upcoming = items.filter(item => item.status !== 'OVERDUE').slice(0, 6)
@@ -29,8 +37,8 @@ export function DashboardUpcoming({ items }: { items: PlanItem[] }) {
         <Link href="/payments" className="text-xs font-semibold text-primary">Payments</Link>
       </div>
       {upcoming.length ? <div className="space-y-2">{upcoming.map(item => {
-        const description = item.kind === 'INCOME' ? 'Expected income' : !item.isEssential ? 'Optional · not reserved' : item.reserves === 'MINIMUM' ? `${item.reservedAmount - (item.plannedExtraAmount ?? 0) > 0 ? 'Minimum due' : 'Minimum paid'}${item.plannedExtraAmount ? ' + priority payoff' : ''}` : item.plannedExtraAmount ? 'Required + priority payoff' : 'Required payment'
-        const plannedAmount = item.kind === 'INCOME' ? item.amount : item.reservedAmount
+        const description = item.kind === 'INCOME' ? 'Expected income' : item.cover ? coverText(item) : !item.isEssential ? 'Optional · not reserved' : item.reserves === 'MINIMUM' ? `${item.reservedAmount - (item.plannedExtraAmount ?? 0) > 0 ? 'Minimum due' : 'Minimum paid'}${item.plannedExtraAmount ? ' + priority payoff' : ''}` : item.plannedExtraAmount ? 'Required + priority payoff' : 'Required payment'
+        const plannedAmount = item.kind === 'INCOME' || item.cover ? item.amount : item.reservedAmount
         return (
           <Card key={item.id} className="flex items-center gap-3 p-3.5 sm:p-4">
             <span className={`grid size-10 shrink-0 place-items-center rounded-2xl ${item.kind === 'INCOME' ? 'bg-success/10 text-success' : 'bg-surface-offset text-gray-600'}`}>

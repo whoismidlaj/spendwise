@@ -4,6 +4,8 @@ import { authOptions } from '@/lib/auth'
 import { prisma, toJson } from '@/lib/prisma'
 import { debtFields, normalizeSchedule, scheduleError } from '@/lib/debt-schema'
 import { Prisma } from '@prisma/client'
+import { coverData, coverFields } from '@/lib/cover'
+import { now } from '@/lib/clock'
 import { z } from 'zod'
 
 const debtUpdateSchema = z.object({
@@ -25,6 +27,7 @@ const debtUpdateSchema = z.object({
   priority: debtFields.priority,
   description: debtFields.description,
   isActive: z.boolean(),
+  ...coverFields,
 }).partial()
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -52,7 +55,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     const invalidSchedule = scheduleError(parsed.data.installmentSchedule)
     if (invalidSchedule) return NextResponse.json({ error: invalidSchedule }, { status: 400 })
-    const updateData: any = { ...parsed.data }
+    const { coveredBy, coveredAmount, coverMode, coveredFrom, ...fields } = parsed.data
+    const updateData: any = { ...fields, ...coverData({ coveredBy, coveredAmount, coverMode, coveredFrom }, now()) }
     if (existing.direction === 'LENT') {
       if (parsed.data.remaining !== undefined) return NextResponse.json({ error: 'Record a repayment or edit the total owed to update the remaining amount' }, { status: 400 })
       if (parsed.data.amount !== undefined) {

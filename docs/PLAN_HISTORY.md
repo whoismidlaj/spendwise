@@ -283,3 +283,11 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - The saved payment plan previously changed only the Home forecast; Payments always listed and recorded full card dues. Payments now has a switcher for the same saved setting and shows each card's planned, minimum, and full amounts.
 - Card payments recorded from Payments, including the overdue review, accept the minimum, the full due, or another amount. Part payments count toward the month's paid total and can be undone.
 - A card whose minimum has been paid is now distinct from a card with no minimum entered, in Home, Payments, and Ask Spendwise. Full-dues mode no longer reports every card as missing its minimum.
+
+## 2026-12-29 — Payments covered by someone else
+
+- Loans with installments and recurring payments can name the person who pays them back, their share, and the date to start tracking. Each occurrence records its own receipts, before or after the lender is paid, including part payments and undo.
+- By default their share is left out of “Still to handle”, safe to spend, and debt progress. A per-record option counts it until their money arrives.
+- Money received ahead of the lender payment stays reserved, including for a later month, so it is not counted as spendable. Receipts are transfers, not income.
+- “Money owed to me” derives what each person owes from the loan or bill, so nothing is entered twice. One-time debts and purchases made on the user's cards for others are not covered yet.
+- Fixed checkboxes being invisible across the app (a global input reset removed their native look), and loan and payment dates defaulting to yesterday in the early morning.

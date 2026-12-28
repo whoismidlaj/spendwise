@@ -5,10 +5,13 @@ import { prisma, toJson } from '@/lib/prisma'
 import { atomic, PaymentError } from '@/lib/payments'
 import { resolveLoanSchedule } from '@/lib/loan-schedule'
 import { debtFields, normalizeSchedule, scheduleError } from '@/lib/debt-schema'
+import { coverData, coverFields } from '@/lib/cover'
+import { now } from '@/lib/clock'
 import { z } from 'zod'
 
 const debtSchema = z.object({
   ...debtFields,
+  ...coverFields,
   direction: debtFields.direction.default('BORROWED'),
   interestRate: debtFields.interestRate.default(0),
   isRecurring: debtFields.isRecurring.default(false),
@@ -48,7 +51,7 @@ export async function POST(req: NextRequest) {
   try {
     const parsed = debtSchema.safeParse(await req.json())
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues?.[0]?.message || 'Invalid debt data' }, { status: 400 })
-    const { installmentSchedule, remaining, paidInstallments, ...fields } = parsed.data
+    const { installmentSchedule, remaining, paidInstallments, coveredBy, coveredAmount, coverMode, coveredFrom, ...fields } = parsed.data
     const invalidSchedule = scheduleError(installmentSchedule)
     if (invalidSchedule) return NextResponse.json({ error: invalidSchedule }, { status: 400 })
     if (remaining !== undefined && remaining > fields.amount) return NextResponse.json({ error: 'Principal outstanding cannot exceed the original principal' }, { status: 400 })
@@ -57,6 +60,7 @@ export async function POST(req: NextRequest) {
       const debt = await tx.debt.create({
         data: {
           ...fields,
+          ...coverData({ coveredBy, coveredAmount, coverMode, coveredFrom }, now()),
           ...(installmentSchedule ? { installmentSchedule: normalizeSchedule(installmentSchedule) } : {}),
           userId: session.user.id,
           remaining: remaining ?? fields.amount,

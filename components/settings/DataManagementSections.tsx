@@ -81,7 +81,7 @@ export function BackupRestoreSection({ onRestored }: { onRestored: () => Promise
         message={pendingRestore && <div className="space-y-3">
           <p>Backup version {pendingRestore.preview.version}. Restoring replaces everything currently in your account.</p>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-surface-offset p-3 text-xs">
-            {([['accounts', 'Accounts'], ['creditCards', 'Cards'], ['debts', 'Loans & debts'], ['debtPayments', 'Loan payments'], ['paymentPlans', 'Recurring payments'], ['incomeSources', 'Income sources'], ['ledgerEntries', 'Ledger entries']] as const).map(([key, label]) => <div key={key} className="flex justify-between gap-2"><dt>{label}</dt><dd className="font-semibold tabular-nums">{pendingRestore.preview.counts[key] ?? 0}</dd></div>)}
+            {([['accounts', 'Accounts'], ['creditCards', 'Cards'], ['debts', 'Loans & debts'], ['debtPayments', 'Loan payments'], ['paymentPlans', 'Recurring payments'], ['reimbursements', 'Money received from others'], ['incomeSources', 'Income sources'], ['ledgerEntries', 'Ledger entries']] as const).map(([key, label]) => <div key={key} className="flex justify-between gap-2"><dt>{label}</dt><dd className="font-semibold tabular-nums">{pendingRestore.preview.counts[key] ?? 0}</dd></div>)}
           </dl>
           {pendingRestore.preview.warnings.map(warning => <p key={warning} className="text-xs text-warning">{warning}</p>)}
           {pendingRestore.preview.notes.map(note => <p key={note} className="text-xs text-gray-500">{note}</p>)}

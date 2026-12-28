@@ -15,10 +15,10 @@ export async function GET() {
     prisma.creditCard.findMany({ where: { userId } }),
     prisma.cardBill.findMany({ where: { creditCard: { userId } } }),
     prisma.cardPayment.findMany({ where: { creditCard: { userId } } }),
-    prisma.debt.findMany({ where: { userId }, include: { payments: true } }),
+    prisma.debt.findMany({ where: { userId }, include: { payments: true, reimbursements: true } }),
     prisma.transaction.findMany({ where: { userId } }),
     prisma.incomeSource.findMany({ where: { userId }, include: { occurrences: true } }),
-    prisma.paymentPlan.findMany({ where: { userId }, include: { payments: true } }),
+    prisma.paymentPlan.findMany({ where: { userId }, include: { payments: true, reimbursements: true } }),
   ])
 
   const backup = {

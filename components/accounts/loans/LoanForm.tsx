@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { Button, DatePicker, FormSection, InlineError, Input, Select } from '@/components/ui'
 import { api, errorMessage } from '@/lib/client-api'
 import { parseSchedule, type ScheduleRow as Row } from '@/lib/schedule-import'
+import { CoverFields, coverBody, coverForm } from '../CoverFields'
 import { today, type Debt, typeLabels } from './types'
 
 type Mode = 'FIXED' | 'LENDER' | 'ONE_TIME'
@@ -19,6 +20,7 @@ export function LoanForm({ initial, onSuccess }: { initial?: Debt; onSuccess: ()
     priority: initial?.priority ?? 'MEDIUM', description: initial?.description ?? '',
   })
   const [rows, setRows] = useState<Row[]>(initial?.installmentSchedule?.map(item => ({ dueDate: item.dueDate.slice(0, 10), amount: String(item.amount), principal: item.principal != null ? String(item.principal) : '', interest: item.interest != null ? String(item.interest) : '' })) ?? [])
+  const [cover, setCover] = useState(coverForm(initial))
   const [pasted, setPasted] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -39,6 +41,7 @@ export function LoanForm({ initial, onSuccess }: { initial?: Debt; onSuccess: ()
         name: form.name, direction: 'BORROWED', type: form.type, amount: Number(form.amount), interestRate: Number(form.interestRate || 0),
         priority: form.priority, description: form.description || null,
         isRecurring: mode !== 'ONE_TIME',
+        ...(mode === 'ONE_TIME' ? { coveredBy: null } : coverBody(cover)),
         paymentAmount: null, paymentDate: null, totalInstallments: null, startDate: null, deadline: null, installmentSchedule: null, totalInterestAmount: null, totalRepaymentAmount: null,
       }
       if (mode === 'FIXED') {
@@ -101,6 +104,7 @@ export function LoanForm({ initial, onSuccess }: { initial?: Debt; onSuccess: ()
       {mode === 'ONE_TIME' && <DatePicker label="Target repayment date" value={form.deadline} onChange={field('deadline')} />}
       {!initial && mode !== 'ONE_TIME' && <Input label="Installments already paid" type="number" min="0" step="1" value={form.paidInstallments} onChange={field('paidInstallments')} placeholder="0" />}
       {!initial && mode !== 'ONE_TIME' && <p className="-mt-2 text-xs text-gray-500">For a loan that started earlier: these installments are recorded as paid, with no account balance change.</p>}
+      {mode !== 'ONE_TIME' && <CoverFields value={cover} onChange={setCover} />}
       <Select label="Priority" value={form.priority} onChange={field('priority')}><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option></Select>
       <Input label="Notes (optional)" value={form.description} onChange={field('description')} />
       <InlineError message={error} />

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Edit2, HandCoins, Plus, Trash2, Undo2 } from 'lucide-react'
 import { Button, Card, ConfirmDialog, DatePicker, Input, Select, Sheet, SlidingTabs } from '@/components/ui'
 import { formatCurrency } from '@/lib/currency'
+import { CoveredPaymentsPanel } from './CoveredPaymentsPanel'
 
 type Account = { id: string; name: string }
 type Repayment = { id: string; amount: number; paidDate: string }
@@ -97,6 +98,7 @@ export function MoneyOwedPanel({ accounts }: { accounts: Account[] }) {
   const visible = records.filter(item => (item.isActive && item.remaining > 0) === (filter === 'active'))
   return <section className="space-y-2.5">
     <div className="flex items-end justify-between px-1"><div><h2 className="text-sm font-semibold">Money owed to me</h2><p className="text-xs text-gray-500">Track repayments as incoming money</p></div><Button size="sm" variant="outline" onClick={() => openForm(null)} className="gap-1"><Plus size={14} aria-hidden /> Add</Button></div>
+    <CoveredPaymentsPanel accounts={accounts} />
     <SlidingTabs label="Money owed status" active={filter} onChange={id => setFilter(id as typeof filter)} items={[{ id: 'active', label: 'Owed' }, { id: 'completed', label: 'Received' }]} />
     {error && <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">{error}</p>}
     {visible.length ? <div className="space-y-2">{visible.map(item => <Card key={item.id} className="p-3.5">
@@ -107,7 +109,7 @@ export function MoneyOwedPanel({ accounts }: { accounts: Account[] }) {
         {item.payments.length === 0 && <Button size="sm" variant="outline" onClick={() => { setError(''); setDeleting(item) }} aria-label={`Delete ${item.name}`} className="text-danger"><Trash2 size={14} aria-hidden /></Button>}
         {filter === 'active' && <Button size="sm" onClick={() => { setError(''); setReceiving(item); setReceiptAmount(String(item.remaining)); setReceiptDate(dateKey()); setAccountId('') }}>Record received</Button>}
       </div>
-    </Card>)}</div> : <Card className="p-4 text-center text-sm text-gray-500">{filter === 'active' ? 'Nothing owed to you right now.' : 'No fully received records yet.'}</Card>}
+    </Card>)}</div> : <Card className="p-4 text-center text-sm text-gray-500">{filter === 'active' ? 'No other money owed to you.' : 'No fully received records yet.'}</Card>}
 
     <Sheet open={formOpen} onClose={() => setFormOpen(false)} title={editing ? 'Edit money owed to me' : 'Add money owed to me'}>
       <form onSubmit={save} className="space-y-4 pb-4"><Input label="Person or reason" value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} required /><Input label="Total amount owed" type="number" min="0.01" step="0.01" value={form.amount} onChange={event => setForm(current => ({ ...current, amount: event.target.value }))} required />{editing?.payments.length ? <p className="text-xs text-gray-500">Recorded repayments stay in the history. The amount still owed updates from this total.</p> : null}<DatePicker label="Expected by (optional)" value={form.deadline} onChange={event => setForm(current => ({ ...current, deadline: event.target.value }))} />{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button type="submit" loading={busy}>{editing ? 'Save changes' : 'Add money owed'}</Button></form>

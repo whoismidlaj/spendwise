@@ -4,6 +4,7 @@ import { Archive, ArchiveRestore, CalendarClock, Edit2, History, Pause, Play, Pl
 import { Badge, Button, ConfirmDialog, DatePicker, EmptyState, InlineError, Input, LoadingState, RecordList, RecordRow, Select, Sheet, SlidingTabs, SummaryCard } from '@/components/ui'
 import { api, errorMessage } from '@/lib/client-api'
 import { formatCurrency } from '@/lib/currency'
+import { CoverFields, coverBody, coverForm, type CoverSource } from './CoverFields'
 import type { Account } from './BankAccountsPanel'
 
 const PAYMENT_TYPES = { RENT: 'Rent', UTILITY: 'Utility', SUBSCRIPTION: 'Subscription', INSURANCE: 'Insurance', FAMILY: 'Family support', SAVINGS: 'Savings', OTHER: 'Other' } as const
@@ -13,7 +14,7 @@ type Plan = {
   id: string; name: string; type: PaymentType; amount: number; dueDay: number; isEssential: boolean; isActive: boolean
   startDate: string; endDate: string | null; archivedAt: string | null; accountId: string | null; account?: { id: string; name: string } | null
   payments?: { id: string; dueDate: string; amount: number; paidAt: string }[]
-}
+} & CoverSource
 
 const blank = () => ({ name: '', type: 'OTHER' as PaymentType, amount: '', dueDay: '', startDate: new Date().toISOString().slice(0, 10), endDate: '', accountId: '', isEssential: true })
 
@@ -22,6 +23,7 @@ function PlanForm({ initial, accounts, onSuccess }: { initial?: Plan; accounts: 
     name: initial.name, type: initial.type, amount: String(initial.amount), dueDay: String(initial.dueDay), startDate: initial.startDate.slice(0, 10),
     endDate: initial.endDate?.slice(0, 10) ?? '', accountId: initial.accountId ?? '', isEssential: initial.isEssential,
   } : blank())
+  const [cover, setCover] = useState(coverForm(initial))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const field = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm(current => ({ ...current, [key]: event.target.value }))
@@ -31,7 +33,7 @@ function PlanForm({ initial, accounts, onSuccess }: { initial?: Plan; accounts: 
     try {
       await api(initial ? `/api/payment-plans/${initial.id}` : '/api/payment-plans', { method: initial ? 'PATCH' : 'POST', body: {
         name: form.name, type: form.type, amount: Number(form.amount), dueDay: Number(form.dueDay), startDate: form.startDate || undefined,
-        endDate: form.endDate || null, accountId: form.accountId || null, isEssential: form.isEssential,
+        endDate: form.endDate || null, accountId: form.accountId || null, isEssential: form.isEssential, ...coverBody(cover),
       } })
       onSuccess()
     } catch (cause) { setError(errorMessage(cause, 'Unable to save payment')) } finally { setSaving(false) }
@@ -45,6 +47,7 @@ function PlanForm({ initial, accounts, onSuccess }: { initial?: Plan; accounts: 
       <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2"><DatePicker label="Starts" value={form.startDate} onChange={field('startDate')} required /><DatePicker label="Ends (optional)" value={form.endDate} onChange={field('endDate')} /></div>
       <Select label="Default payment account" value={form.accountId} onChange={field('accountId')}><option value="">Choose when paying</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</Select>
       <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-surface-offset p-3 text-sm"><input type="checkbox" checked={form.isEssential} onChange={event => setForm(current => ({ ...current, isEssential: event.target.checked }))} /> Required payment (reserved in the forecast)</label>
+      <CoverFields value={cover} onChange={setCover} />
       <InlineError message={error} />
       <Button type="submit" size="lg" loading={saving}>{initial ? 'Save changes' : 'Add payment'}</Button>
     </form>
@@ -99,7 +102,7 @@ export function RecurringPaymentsPanel() {
             <RecordRow key={plan.id} muted={!plan.isActive}
               icon={<div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary"><CalendarClock size={16} aria-hidden /></div>}
               title={<span className="flex items-center gap-1.5">{plan.name}{!plan.isEssential && <Badge className="bg-surface-offset text-[10px] text-gray-600">Optional</Badge>}</span>}
-              subtitle={`${PAYMENT_TYPES[plan.type]} · due on ${plan.dueDay}${plan.account ? ` · ${plan.account.name}` : ''}${plan.endDate ? ` · ends ${new Date(plan.endDate).toLocaleDateString('en-IN')}` : ''}`}
+              subtitle={`${PAYMENT_TYPES[plan.type]} · due on ${plan.dueDay}${plan.account ? ` · ${plan.account.name}` : ''}${plan.coveredBy ? ` · for ${plan.coveredBy}` : ''}${plan.endDate ? ` · ends ${new Date(plan.endDate).toLocaleDateString('en-IN')}` : ''}`}
               amount={formatCurrency(plan.amount)}
               actions={<>
                 <button type="button" aria-label={`Payment history for ${plan.name}`} onClick={() => setHistory(plan)} className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-surface-offset"><History size={15} aria-hidden /></button>

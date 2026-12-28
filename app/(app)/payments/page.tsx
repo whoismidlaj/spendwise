@@ -2,14 +2,15 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, Undo2 } from 'lucide-react'
+import { ArrowRight, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, HandCoins, ListChecks, Undo2 } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, InlineError, Input, LoadingState, PageContainer, RecordList, Select, Sheet, SlidingTabs, SummaryCard } from '@/components/ui'
 import { formatCurrency } from '@/lib/currency'
+import { ReceiptSheet, type CoverInfo } from '@/components/ReceiptSheet'
 import type { Obligation, PaymentPlanningMode } from '@/lib/obligations'
 
 type Account = { id: string; name: string }
-type Row = Omit<Obligation, 'dueDate' | 'paidAt'> & { dueDate: string; paidAt?: string; plannedAmount: number }
-type Checklist = { month: string; paymentPlanningMode: PaymentPlanningMode; items: Row[]; summary: { total: number; paid: number; remaining: number; planned: number; overdueCount: number } }
+type Row = Omit<Obligation, 'dueDate' | 'paidAt' | 'cover'> & { dueDate: string; paidAt?: string; cover?: CoverInfo; plannedAmount: number }
+type Checklist = { month: string; paymentPlanningMode: PaymentPlanningMode; items: Row[]; summary: { total: number; paid: number; remaining: number; planned: number; forOthers: number; overdueCount: number } }
 type Filter = 'ALL' | 'OVERDUE' | 'UPCOMING' | 'PAID'
 
 const planModes: Array<{ id: PaymentPlanningMode; label: string }> = [
@@ -23,7 +24,19 @@ const planNote: Record<PaymentPlanningMode, string> = {
   PRIORITY_PAYOFF: 'Cards show the minimum due. Your extra payoff budget is set and allocated on Home, and is not included here.',
 }
 const sourceLabel: Record<string, string> = { RECURRING: 'Recurring', LOAN: 'Loan', DEBT: 'Debt', CARD: 'Card bill' }
-const today = () => new Date().toISOString().slice(0, 10)
+const WARNING_DAYS = 7
+function CoverNote({ item }: { item: Row }) {
+  const cover = item.cover!
+  const own = item.amount - cover.share
+  const daysLeft = (new Date(item.dueDate).getTime() - Date.now()) / 86400000
+  const status = cover.outstanding === 0 ? `${cover.by} has paid you` : cover.received > 0 ? `${formatCurrency(cover.outstanding)} left from ${cover.by}` : `Waiting for ${cover.by}`
+  const counted = item.status === 'PAID' ? '' : item.plannedAmount === 0 ? ' · not in your total' : own > 0 && cover.mode === 'EXCLUDE' ? ` · your share ${formatCurrency(own)}` : ` · ${formatCurrency(item.plannedAmount)} in your total`
+  return <>
+    <p className="mt-0.5 text-[11px] text-gray-500">{status}{counted}</p>
+    {item.status !== 'PAID' && cover.outstanding > 0 && daysLeft <= WARNING_DAYS && <p className="mt-0.5 text-[11px] font-medium text-gray-700">The lender still expects {formatCurrency(item.amount)} from you.</p>}
+  </>
+}
+const today = () => new Date().toLocaleDateString('en-CA')
 const dayLabel = (date: string) => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 const dateOnly = (date: string) => new Date(date).toLocaleDateString('en-CA')
 const monthLabel = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
@@ -58,6 +71,7 @@ export default function PaymentsPage() {
   const [paying, setPaying] = useState<Row | null>(null)
   const [reviewQueue, setReviewQueue] = useState<Row[] | null>(null)
   const [reviewIndex, setReviewIndex] = useState(0)
+  const [receiving, setReceiving] = useState<Row | null>(null)
   const [undoing, setUndoing] = useState<Row | null>(null)
   const [mode, setMode] = useState<PaymentPlanningMode>('MINIMUMS_ONLY')
   const [savingMode, setSavingMode] = useState(false)
@@ -150,9 +164,12 @@ export default function PaymentsPage() {
     { id: 'PAID', label: 'Paid', detail: String(items.filter(item => item.status === 'PAID').length) },
   ]
   const visibleItems = filter === 'ALL' ? items : items.filter(item => item.status === filter)
+  // Fully covered and not counted. Overdue ones stay under Overdue, because the lender expects them from the user.
+  const isForOthers = (item: Row) => Boolean(item.cover) && item.plannedAmount === 0
   const groups = [
     { title: 'Overdue', rows: visibleItems.filter(item => item.status === 'OVERDUE') },
-    { title: 'Upcoming', rows: visibleItems.filter(item => item.status === 'UPCOMING') },
+    { title: 'Upcoming', rows: visibleItems.filter(item => item.status === 'UPCOMING' && !isForOthers(item)) },
+    { title: 'For others', rows: visibleItems.filter(item => item.status === 'UPCOMING' && isForOthers(item)) },
     { title: 'Paid', rows: visibleItems.filter(item => item.status === 'PAID') },
   ].filter(group => group.rows.length)
 
@@ -162,7 +179,7 @@ export default function PaymentsPage() {
       <div className="text-center"><p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Payment plan</p><p className="text-sm font-bold">{monthLabel(month)}</p></div>
       <Button variant="ghost" size="sm" aria-label="Next month" onClick={() => setMonth(value => shiftMonth(value, 1))}><ChevronRight size={18} aria-hidden /></Button>
     </div>
-    <SummaryCard label="Still to handle" value={formatCurrency(data?.summary.planned ?? 0)} detail={`${data && data.summary.planned !== data.summary.remaining ? `${formatCurrency(data.summary.remaining)} with full card dues · ` : ''}${formatCurrency(data?.summary.paid ?? 0)} paid · ${data?.summary.overdueCount ? `${data.summary.overdueCount} overdue` : 'Nothing overdue'}`} />
+    <SummaryCard label="Still to handle" value={formatCurrency(data?.summary.planned ?? 0)} detail={`${data && data.summary.planned !== data.summary.remaining ? `${formatCurrency(data.summary.remaining)} with full card dues · ` : ''}${data?.summary.forOthers ? `${formatCurrency(data.summary.forOthers)} more for others · ` : ''}${formatCurrency(data?.summary.paid ?? 0)} paid · ${data?.summary.overdueCount ? `${data.summary.overdueCount} overdue` : 'Nothing overdue'}`} />
     {data && <section aria-label="Card payment plan" aria-busy={savingMode} className="space-y-2">
       <SlidingTabs label="Card payment plan" active={mode} onChange={id => changeMode(id as PaymentPlanningMode)} items={planModes} />
       <p role="status" className="px-1 text-xs text-gray-500">{savingMode ? 'Updating amounts…' : planNote[mode]}</p>
@@ -176,9 +193,11 @@ export default function PaymentsPage() {
         <div className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl ${item.status === 'OVERDUE' ? 'bg-danger/10 text-danger' : item.status === 'PAID' ? 'bg-success/10 text-success' : 'bg-primary/10 text-primary'}`}>{item.status === 'PAID' ? <CheckCircle2 size={15} aria-hidden /> : <CalendarClock size={15} aria-hidden />}<span className="text-[9px] font-bold">{new Date(item.dueDate).getDate()}</span></div>
         <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><p className="truncate text-sm font-semibold">{item.name}</p>{item.installmentNumber && <Badge className="text-[10px]">#{item.installmentNumber}</Badge>}</div>
           <p className="mt-0.5 truncate text-[11px] text-gray-500">{dayLabel(item.dueDate)} · {item.isRequired ? 'Required' : 'Optional'} · {sourceLabel[item.sourceType]}{item.status === 'PAID' && item.paidAt ? ` · paid ${dayLabel(item.paidAt)}` : ''}{item.interest !== undefined && item.principal !== undefined ? ` · ${formatCurrency(item.principal)} principal, ${formatCurrency(item.interest)} interest` : ''}</p>
+          {item.cover && <CoverNote item={item} />}
           {item.sourceType === 'CARD' && item.status !== 'PAID' && <p className="mt-0.5 text-[11px] text-gray-500">{item.reserves !== 'MINIMUM' ? <>No minimum entered, showing full due. <Link href="/accounts?section=cards" className="font-semibold text-primary underline">Add it in Cards</Link></> : item.reservedAmount === 0 ? `Minimum paid · ${formatCurrency(item.amount)} of the bill left` : `Minimum ${formatCurrency(item.reservedAmount)} · Full ${formatCurrency(item.amount)}`}</p>}</div>
-        <div className="flex shrink-0 flex-col items-end"><p className="text-sm font-bold tabular-nums">{formatCurrency(item.plannedAmount)}</p>
+        <div className="flex shrink-0 flex-col items-end"><p className="text-sm font-bold tabular-nums">{formatCurrency(item.cover ? item.amount : item.plannedAmount)}</p>
           {item.actions.includes('pay') && <Button size="sm" className="mt-1 gap-1" onClick={() => openPayment(item)} aria-label={`Record payment for ${item.name}`}><CheckCircle2 size={13} aria-hidden /> Record payment</Button>}
+          {item.cover && <Button size="sm" variant="outline" className="mt-1 gap-1" onClick={() => setReceiving(item)} aria-label={`${item.cover.outstanding > 0 ? 'Record money received' : 'View money received'} from ${item.cover.by} for ${item.name}`}><HandCoins size={13} aria-hidden /> {item.cover.outstanding > 0 ? 'Received' : 'Money in'}</Button>}
           {item.actions.includes('unpay') && <Button size="sm" variant="outline" className="mt-1 gap-1" onClick={() => setUndoing(item)} aria-label={item.status === 'PAID' ? `Mark ${item.name} unpaid` : `Undo last payment for ${item.name}`}><Undo2 size={13} aria-hidden /> Undo</Button>}</div>
       </li>)}</RecordList></section>)}
       {visibleItems.length === 0 && <EmptyState title={`No ${filter === 'UPCOMING' ? 'upcoming' : filter.toLowerCase()} payments`} description="Try another filter or add a payment source under Accounts." />}
@@ -196,6 +215,7 @@ export default function PaymentsPage() {
         {paying.reserves !== 'MINIMUM' && <p className="text-xs text-gray-500">No minimum due is entered for this card.</p>}
       </div>}
       <Input label={paying.status === 'OVERDUE' ? 'When did you pay?' : 'Payment date'} type="date" value={paidDate} max={today()} onChange={event => setPaidDate(event.target.value)} required />{!balanceAlreadyUpdated && <Select label="Paid from account" value={accountId} onChange={event => setAccountId(event.target.value)} required><option value="">Select account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</Select>}<label className="flex min-h-11 items-start gap-3 rounded-xl border border-border bg-surface-card p-3 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={balanceAlreadyUpdated} onChange={event => { setBalanceAlreadyUpdated(event.target.checked); if (event.target.checked) setAccountId('') }} /><span><span className="block font-medium">I already updated my account balance</span><span className="mt-0.5 block text-xs text-gray-500">Save the payment without subtracting it again.</span></span></label>{error && <p role="alert" className="text-sm text-danger">{error}</p>}<div className="flex flex-col gap-2 min-[380px]:flex-row"><Button type="submit" loading={saving} disabled={!balanceAlreadyUpdated && !accountId} className="flex-1">{reviewQueue ? 'Save & next' : 'Save payment'}{reviewQueue && <ArrowRight size={15} aria-hidden />}</Button>{reviewQueue && <Button type="button" variant="outline" disabled={saving} onClick={advanceReview}>Not paid yet</Button>}</div></form>}</Sheet>
+    <ReceiptSheet target={receiving?.cover ? { key: receiving.key, name: receiving.name, dueDate: receiving.dueDate, cover: receiving.cover } : null} accounts={accounts} onClose={() => setReceiving(null)} onChanged={load} />
     <Sheet open={Boolean(undoing)} onClose={() => setUndoing(null)} title={undoing?.status === 'PAID' ? 'Mark payment as unpaid' : 'Undo last payment'}>{undoing && <div className="space-y-4 pb-4"><p className="text-sm text-gray-600">This removes the {undoing.sourceType === 'CARD' ? 'latest ' : ''}payment record for {undoing.name} and restores the amount owed.{undoing.paymentAccountId ? ` It also returns ${formatCurrency(undoing.paymentAmount ?? undoing.amount)} to the account balance.` : ' Your account balance will not change.'}</p>{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button loading={saving} onClick={() => run(() => undoRequest(undoing), () => setUndoing(null))}>{undoing.status === 'PAID' ? 'Mark unpaid' : 'Undo payment'}</Button></div>}</Sheet>
   </PageContainer>
 }

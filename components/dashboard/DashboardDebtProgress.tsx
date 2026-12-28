@@ -31,6 +31,7 @@ export function DashboardDebtProgress({ overview }: { overview: DebtOverview }) 
             <Figure label="Principal paid this month" amount={overview.principalReduced} positive />
             <Figure label="Known future interest" amount={overview.scheduledFutureInterest} />
           </div>
+          {overview.forOthers.count > 0 && <p className="mt-3 text-xs text-gray-600">Not included: {formatCurrency(overview.forOthers.principalOutstanding)} principal and {formatCurrency(overview.forOthers.monthlyPayments)} a month that others pay back. <Link href="/income" className="font-medium text-primary">See who owes you</Link></p>}
           <p className="mt-3 border-t border-border pt-2 text-[11px] text-gray-500">
             Future interest is estimated from lender or fixed-EMI schedules; debts without a schedule are excluded. <Link href="/accounts?section=loans" className="font-medium text-primary">Review schedules</Link>
           </p>

@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { decryptProviderKey } from '@/lib/ai-key-vault'
 import { prisma } from '@/lib/prisma'
 import { now } from '@/lib/clock'
-import { loadObligations, OVERDUE_LOOKBACK_MONTHS } from '@/lib/obligations'
+import { loadCovered, loadObligations, OVERDUE_LOOKBACK_MONTHS, type Obligation } from '@/lib/obligations'
 import { incomeDate } from '@/lib/income'
 import { dateKey } from '@/lib/planning'
 
@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
   }
 
   const current = now()
+  const coverNote = (item: Obligation) => item.cover ? { person: item.cover.by, theirShare: item.cover.share, received: item.cover.received, stillToReceive: item.cover.outstanding, countedInUserTotals: item.cover.mode === 'UNTIL_RECEIVED' } : null
   const monthStart = new Date(current.getFullYear(), current.getMonth(), 1)
   const nextMonth = new Date(current.getFullYear(), current.getMonth() + 1, 1)
   const monthAfterNext = new Date(current.getFullYear(), current.getMonth() + 2, 1)
@@ -90,21 +91,22 @@ export async function POST(req: NextRequest) {
   })
   const expectedIncome = incomeForecast[0].expectedNotReceived
   const upcomingObligations = obligations.filter(item => item.status !== 'PAID')
-  const required = upcomingObligations.filter(item => item.isRequired).reduce((sum, item) => sum + item.reservedAmount, 0)
-  const optional = upcomingObligations.filter(item => !item.isRequired).reduce((sum, item) => sum + item.amount, 0)
+  const required = upcomingObligations.reduce((sum, item) => sum + item.reservedAmount, 0)
+  const optional = upcomingObligations.filter(item => !item.isRequired).reduce((sum, item) => sum + item.amount - (item.cover?.share ?? 0), 0)
   const savingsAllocation = goals.reduce((sum, goal) => sum + Math.min(Math.max(0, Number(goal.targetAmount) - Number(goal.currentAmount)), Number(goal.monthlyContribution)), 0)
   const balance = accounts.reduce((sum, account) => sum + Number(account.balance), 0)
   const safeToSpendEstimate = balance + expectedIncome - required - savingsAllocation - Number(user.cashBuffer)
+  const covered = await loadCovered(prisma, userId, current)
   const monthlyCommitments = [monthStart, nextMonth].map(start => {
     const end = new Date(start.getFullYear(), start.getMonth() + 1, 1)
     const monthItems = obligations.filter(item => item.dueDate >= start && item.dueDate < end)
     const unpaid = monthItems.filter(item => item.status !== 'PAID')
-    const nonCardRequired = unpaid.filter(item => item.sourceType !== 'CARD' && item.isRequired).reduce((sum, item) => sum + item.reservedAmount, 0)
+    const nonCardRequired = unpaid.filter(item => item.sourceType !== 'CARD').reduce((sum, item) => sum + item.reservedAmount, 0)
     const cardFullAmounts = unpaid.filter(item => item.sourceType === 'CARD').reduce((sum, item) => sum + item.amount, 0)
     const cardMinimumsKnown = unpaid.filter(item => item.sourceType === 'CARD' && item.reserves === 'MINIMUM').reduce((sum, item) => sum + item.reservedAmount, 0)
     const cardMinimumsMissing = unpaid.filter(item => item.sourceType === 'CARD' && item.reserves !== 'MINIMUM').map(item => item.name)
     const minimumScenarioKnownSubtotal = nonCardRequired + cardMinimumsKnown
-    const optionalAmount = unpaid.filter(item => !item.isRequired).reduce((sum, item) => sum + item.amount, 0)
+    const optionalAmount = unpaid.filter(item => !item.isRequired).reduce((sum, item) => sum + item.amount - (item.cover?.share ?? 0), 0)
     return {
       month: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`,
       unpaidRequiredNonCard: nonCardRequired,
@@ -118,7 +120,7 @@ export async function POST(req: NextRequest) {
       minimumPaymentScenarioIsComplete: cardMinimumsMissing.length === 0,
       unpaidRequiredCount: unpaid.filter(item => item.isRequired).length,
       paidAmount: monthItems.filter(item => item.status === 'PAID').reduce((sum, item) => sum + Number(item.paidAmount ?? item.amount), 0),
-      items: monthItems.map(item => ({ name: item.name, kind: item.sourceType, dueDate: dateKey(item.dueDate), amount: item.amount, required: item.isRequired, reserveAmount: item.reservedAmount, reserveRule: item.reserves, status: item.status, paidDate: item.paidAt ? dateKey(item.paidAt) : null, paidAmount: item.paidAmount ?? null })),
+      items: monthItems.map(item => ({ name: item.name, kind: item.sourceType, dueDate: dateKey(item.dueDate), amount: item.amount, required: item.isRequired, reserveAmount: item.reservedAmount, reserveRule: item.reserves, status: item.status, paidDate: item.paidAt ? dateKey(item.paidAt) : null, paidAmount: item.paidAmount ?? null, paidBackBy: coverNote(item) })),
     }
   })
   const cardDetails = cards.map(card => ({
@@ -162,12 +164,13 @@ export async function POST(req: NextRequest) {
     savingsGoals: goals.map(goal => ({ name: goal.name, target: Number(goal.targetAmount), saved: Number(goal.currentAmount), monthlyContribution: Number(goal.monthlyContribution), targetDate: goal.targetDate?.toISOString().slice(0, 10) ?? null })),
     recentActivity: recentActivity.map(item => ({ type: item.type, category: item.category, name: item.name, amount: Number(item.amount), date: dateKey(item.date), account: item.account?.name ?? null, card: item.creditCard?.name ?? null })),
     recordedExpenseTotalsByMonthAndCategory: Array.from(recordedExpenseTotals.entries()).map(([key, amount]) => ({ month: key.slice(0, 7), category: key.slice(8), amount })),
-    openDueItems: upcomingObligations.slice(0, 100).map(item => ({ name: item.name, type: item.sourceType, dueDate: dateKey(item.dueDate), fullAmount: item.amount, plannedAmount: item.reservedAmount, reserveRule: item.reserves, required: item.isRequired, status: item.status })),
+    openDueItems: upcomingObligations.slice(0, 100).map(item => ({ name: item.name, type: item.sourceType, dueDate: dateKey(item.dueDate), fullAmount: item.amount, plannedAmount: item.reservedAmount, reserveRule: item.reserves, required: item.isRequired, status: item.status, paidBackBy: coverNote(item) })),
+    othersOwe: covered.filter(item => item.cover.outstanding > 0 && (item.status === 'PAID' || item.dueDate <= current)).map(item => ({ person: item.cover.by, name: item.name, dueDate: dateKey(item.dueDate), owes: item.cover.outstanding, lenderAlreadyPaid: item.status === 'PAID' })),
   }
 
   const systemInstruction = `You are Spendwise's plain-language finance helper. Use the complete saved-data snapshot and recent chat only. Never invent a value or say something is absent when the relevant section contains it. Explain dates and amounts in the user's currency. Distinguish recorded statement dues from estimates and from monthly loan installments.
 
-For credit cards, use monthlyCommitments.items.reserveRule and cards.currentMinimumDueStatus. A card reserveRule of MINIMUM means the saved due date is planned at the recorded minimum, while amount is the full statement amount. FULL means the minimum was not available to the planner; inspect cards and say exactly which minimum is missing. Never treat a loan EMI as a card minimum. If a requested total cannot be exact, show the known subtotal and list the missing values. Do not claim no minimum exists merely because it was not entered. Explain the saved plan.paymentPlanningMode and plan.monthlyExtraDebtBudget when relevant. Use each debt/card payoffPriority when explaining priority-based payoff; do not say an extra-payoff budget guarantees the lender's interest calculation. monthlyCommitments contains the selected month only; list openDueItems separately as overdue/carry-in and do not silently drop them from an overall amount the user asks to fund.
+For credit cards, use monthlyCommitments.items.reserveRule and cards.currentMinimumDueStatus. A card reserveRule of MINIMUM means the saved due date is planned at the recorded minimum, while amount is the full statement amount. FULL means the minimum was not available to the planner; inspect cards and say exactly which minimum is missing. Never treat a loan EMI as a card minimum. paidBackBy marks a loan or bill in the user's name that another person pays back: the lender still expects it from the user, countedInUserTotals says whether their share is in the user's totals, and othersOwe lists what they owe now. That money is not income. If a requested total cannot be exact, show the known subtotal and list the missing values. Do not claim no minimum exists merely because it was not entered. Explain the saved plan.paymentPlanningMode and plan.monthlyExtraDebtBudget when relevant. Use each debt/card payoffPriority when explaining priority-based payoff; do not say an extra-payoff budget guarantees the lender's interest calculation. monthlyCommitments contains the selected month only; list openDueItems separately as overdue/carry-in and do not silently drop them from an overall amount the user asks to fund.
 
 Answer in a calm, practical, easy-to-scan way. Start with a direct answer in at most two short sentences. For multi-part answers, use small headings and short bullets; put totals and due dates first, then one compact calculation, then one useful next step. Aim for 120 words or less, using up to 220 only when a breakdown is needed. Use ₹ with Indian digit grouping for INR. Avoid long reasoning dumps, repeated disclaimers, generic apologies, provider/model self-description, and formal advice boilerplate. Include estimates and uncertainty briefly. Do not repeat the whole snapshot. Daily expenses may be incomplete; current balances already include recorded activity, so do not subtract recent expenses twice. You are read-only and cannot change or schedule anything. Financial snapshot JSON: ${JSON.stringify(context)}`
   const contents = [...history, { role: 'user' as const, text: message }]

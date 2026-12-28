@@ -14,7 +14,7 @@ import { PaymentStrategy } from '@/components/dashboard/PaymentStrategy'
 import { formatCurrency } from '@/lib/currency'
 import type { DebtOverview } from '@/lib/debt-overview'
 
-type Plan = { setup: { hasAccount: boolean; hasMonthlyIncome: boolean }; debtOverview: DebtOverview; unconfirmedIncome?: { name: string; date: string; amount: number }[]; items: PlanItem[]; summary: { bankBalance: number; openingBalance: number; expectedIncome: number; requiredPayments: number; optionalPayments: number; plannedSavings: number; cashBuffer: number; safeToSpend: number; lowestProjectedBalance: number; paymentPlanningMode: 'MINIMUMS_ONLY' | 'FULL_CARD_DUES' | 'PRIORITY_PAYOFF'; monthlyExtraDebtBudget: number; extraDebtRequested: number; extraDebtAllocated: number; priorityAllocations: { name: string; amount: number; priority: string; interestRate: number }[]; minimumDueMissing: string[] } }
+type Plan = { setup: { hasAccount: boolean; hasMonthlyIncome: boolean }; debtOverview: DebtOverview; unconfirmedIncome?: { name: string; date: string; amount: number }[]; items: PlanItem[]; summary: { bankBalance: number; openingBalance: number; expectedIncome: number; requiredPayments: number; optionalPayments: number; plannedSavings: number; cashBuffer: number; safeToSpend: number; lowestProjectedBalance: number; heldForOthers: number; expectedFromOthers: number; paymentPlanningMode: 'MINIMUMS_ONLY' | 'FULL_CARD_DUES' | 'PRIORITY_PAYOFF'; monthlyExtraDebtBudget: number; extraDebtRequested: number; extraDebtAllocated: number; priorityAllocations: { name: string; amount: number; priority: string; interestRate: number }[]; minimumDueMissing: string[] } }
 
 export default function DashboardPage() {
   const [plan, setPlan] = useState<Plan | null>(null)
@@ -59,10 +59,13 @@ export default function DashboardPage() {
     const daysAway = (dueDate.getTime() - today.getTime()) / 86400000
     return daysAway >= 0 && daysAway <= 7
   })
+  const notPaidBack = payments.filter(item => item.cover && item.cover.outstanding > 0 && (item.status === 'OVERDUE' || dueSoon.includes(item)))
+  const unpaidPeople = Array.from(new Set(notPaidBack.map(item => item.cover!.by)))
   const steps: NextStep[] = [
     ...(overdue.length ? [{ id: 'overdue', title: `Review ${overdue.length} overdue ${overdue.length === 1 ? 'payment' : 'payments'}`, detail: 'Record anything you already paid or decide what needs attention.', href: '/payments?filter=OVERDUE', kind: 'urgent' as const }] : []),
     ...(planNeedsAdjustment ? [{ id: 'shortfall', title: summary.safeToSpend < 0 ? 'Your plan needs more money' : 'Your balance may fall below its safety buffer', detail: summary.safeToSpend < 0 ? `You are ${formatCurrency(Math.abs(summary.safeToSpend))} short after required payments, savings, and your buffer.` : `Projected low: ${formatCurrency(summary.lowestProjectedBalance)}. Review the payment dates and amounts.`, href: '/payments', kind: 'attention' as const }] : []),
     ...(dueSoon.length ? [{ id: 'upcoming', title: `${dueSoon.length} payment${dueSoon.length === 1 ? '' : 's'} due in the next 7 days`, detail: 'Check the amount and account before the due date.', href: '/payments?filter=UPCOMING', kind: 'normal' as const }] : []),
+    ...(notPaidBack.length ? [{ id: 'covered', title: `${unpaidPeople.length === 1 ? `${unpaidPeople[0]} hasn\u2019t` : `${unpaidPeople.length} people haven\u2019t`} paid you yet`, detail: `${formatCurrency(notPaidBack.reduce((sum, item) => sum + item.cover!.outstanding, 0))} for ${notPaidBack.map(item => item.name).slice(0, 2).join(', ')}. The lender still expects it from you.`, href: '/payments', kind: 'attention' as const }] : []),
     ...(plan.unconfirmedIncome?.length ? [{ id: 'income', title: `Confirm ${plan.unconfirmedIncome.length} past payday${plan.unconfirmedIncome.length === 1 ? '' : 's'}`, detail: `${plan.unconfirmedIncome.map(item => item.name).slice(0, 2).join(', ')} may already be in your balance.`, href: '/income', kind: 'attention' as const }] : []),
   ]
   const month = loadedPeriod === 'month' ? new Date().toLocaleDateString('en-IN', { month: 'long' }) : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toLocaleDateString('en-IN', { month: 'long' })

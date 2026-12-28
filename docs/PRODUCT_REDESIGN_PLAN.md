@@ -169,6 +169,8 @@ Planning rules:
 - Let the user choose a saved monthly payment view: minimum recorded card dues, full card statements, or minimums plus a monthly extra debt budget. All non-card essential commitments remain due in each view. Priority payoff uses each debt/card priority, known APR, then remaining balance; it is only a plan and does not mark payments as paid.
 - Call out cards with missing minimum-due data and use the full estimated amount as a conservative fallback until the user enters the statement minimum.
 
+- A loan or recurring payment can be covered by someone else, fully or for a fixed share per payment. The default leaves their share out of the user's totals; the alternative counts it until their money is recorded. Money received before the lender is paid stays reserved. Covered items never receive the user's extra payoff budget.
+
 Recommended safe-to-spend calculation:
 
 `current eligible balance + confirmed/expected income − unpaid required occurrences − planned savings − cash buffer`

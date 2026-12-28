@@ -5,7 +5,8 @@ import { prisma, toJson } from '@/lib/prisma'
 import { now as currentTime } from '@/lib/clock'
 import { dateKey, monthDate, monthsInRange } from '@/lib/planning'
 import { incomeDate } from '@/lib/income'
-import { loadObligations, OVERDUE_LOOKBACK_MONTHS } from '@/lib/obligations'
+import type { Cover } from '@/lib/cover'
+import { loadCovered, loadObligations, OVERDUE_LOOKBACK_MONTHS } from '@/lib/obligations'
 import { buildDebtOverview } from '@/lib/debt-overview'
 
 type FlowItem = {
@@ -27,6 +28,7 @@ type FlowItem = {
   priority?: 'LOW' | 'MEDIUM' | 'HIGH'
   interestRate?: number
   remainingBalance?: number
+  cover?: Cover
 }
 
 export async function GET(req: NextRequest) {
@@ -79,7 +81,7 @@ export async function GET(req: NextRequest) {
       source: obligation.sourceType === 'RECURRING' ? obligation.category : obligation.sourceType === 'CARD' ? obligation.category : 'DEBT',
       amount: obligation.amount, reservedAmount: obligation.reservedAmount, reserves: obligation.reserves, isEssential: obligation.isRequired,
       status: obligation.status === 'OVERDUE' ? 'OVERDUE' : 'EXPECTED', accountName: obligation.accountName,
-      sourceType: obligation.sourceType, sourceId: obligation.sourceId, occurrenceId: obligation.occurrenceId,
+      cover: obligation.cover, sourceType: obligation.sourceType, sourceId: obligation.sourceId, occurrenceId: obligation.occurrenceId,
       priority: obligation.sourceType === 'CARD' ? cardById.get(obligation.sourceId)?.paymentPriority : debtById.get(obligation.sourceId)?.priority,
       interestRate: obligation.sourceType === 'CARD' ? 0 : Number(debtById.get(obligation.sourceId)?.interestRate ?? 0),
       remainingBalance: obligation.sourceType === 'CARD' ? Number(cardById.get(obligation.sourceId)?.usedLimit ?? 0) : Number(debtById.get(obligation.sourceId)?.remaining ?? 0),
@@ -96,7 +98,8 @@ export async function GET(req: NextRequest) {
   let extraDebtAllocated = 0
   if (planningMode === 'PRIORITY_PAYOFF' && extraDebtRequested > 0) {
     const priorityRank = { HIGH: 0, MEDIUM: 1, LOW: 2 }
-    const candidates = items.filter(item => item.kind === 'PAYMENT' && item.status !== 'PAID' && (item.sourceType === 'CARD' || item.sourceType === 'LOAN' || item.sourceType === 'DEBT'))
+    // Extra payoff money is the user's own, so it never goes to a loan someone else covers.
+    const candidates = items.filter(item => item.kind === 'PAYMENT' && !item.cover && item.status !== 'PAID' && (item.sourceType === 'CARD' || item.sourceType === 'LOAN' || item.sourceType === 'DEBT'))
       .sort((a, b) => priorityRank[a.priority ?? 'MEDIUM'] - priorityRank[b.priority ?? 'MEDIUM'] || (b.interestRate ?? 0) - (a.interestRate ?? 0) || (a.remainingBalance ?? 0) - (b.remainingBalance ?? 0) || a.date.getTime() - b.date.getTime())
     let remaining = Math.round(extraDebtRequested * 100)
     for (const item of candidates) {
@@ -117,20 +120,25 @@ export async function GET(req: NextRequest) {
   const bankBalance = accounts.reduce((total, account) => total + Number(account.balance), 0)
   const openingBalance = bankBalance
     + carryItems.filter(item => item.kind === 'INCOME').reduce((total, item) => total + item.amount, 0)
-    - carryItems.filter(item => item.kind === 'PAYMENT' && item.isEssential).reduce((total, item) => total + item.reservedAmount, 0)
+    - carryItems.filter(item => item.kind === 'PAYMENT').reduce((total, item) => total + item.reservedAmount, 0)
   const expectedIncome = selectedItems.filter(item => item.kind === 'INCOME' && item.status === 'EXPECTED').reduce((total, item) => total + item.amount, 0)
   const receivedIncome = incomeSources.flatMap(source => source.occurrences)
     .filter(item => item.status === 'RECEIVED' && item.receivedAt && item.receivedAt >= start && item.receivedAt < endExclusive)
     .reduce((total, item) => total + Number(item.actualAmount || 0), 0)
-  const requiredPayments = selectedItems.filter(item => item.kind === 'PAYMENT' && item.isEssential).reduce((total, item) => total + item.reservedAmount, 0)
-  const optionalPayments = selectedItems.filter(item => item.kind === 'PAYMENT' && !item.isEssential).reduce((total, item) => total + item.amount, 0)
+  // Optional items reserve nothing, unless someone has already sent money for them.
+  const requiredPayments = selectedItems.filter(item => item.kind === 'PAYMENT').reduce((total, item) => total + item.reservedAmount, 0)
+  const optionalPayments = selectedItems.filter(item => item.kind === 'PAYMENT' && !item.isEssential).reduce((total, item) => total + item.amount - (item.cover?.share ?? 0), 0)
   const plannedSavings = savingsGoals.reduce((total, goal) => {
     const remaining = Math.max(0, Number(goal.targetAmount) - Number(goal.currentAmount))
     return total + Math.min(remaining, Number(goal.monthlyContribution))
   }, 0)
   const debtOverview = buildDebtOverview(debts, start, endExclusive)
   const cashBuffer = Number(user.cashBuffer)
-  let running = openingBalance
+  const covered = await loadCovered(prisma, session.user.id, now)
+  // Already in the bank, but meant for payments due after this period.
+  const heldForOthers = covered.filter(item => item.status !== 'PAID' && item.dueDate > end).reduce((total, item) => total + Math.min(item.cover.received, item.cover.share), 0)
+  const expectedFromOthers = covered.filter(item => item.dueDate <= end).reduce((total, item) => total + item.cover.outstanding, 0)
+  let running = openingBalance - heldForOthers
   let lowest = running
   const timeline = selectedItems.map(item => {
     running += item.kind === 'INCOME' ? item.amount : -item.reservedAmount
@@ -146,6 +154,6 @@ export async function GET(req: NextRequest) {
     debtOverview,
     unconfirmedIncome,
     items: timeline,
-    summary: { bankBalance, openingBalance, expectedIncome, receivedIncome, requiredPayments, optionalPayments, plannedSavings, cashBuffer, paymentPlanningMode: planningMode, monthlyExtraDebtBudget: Number(user.monthlyExtraDebtBudget), extraDebtRequested, extraDebtAllocated, priorityAllocations, minimumDueMissing, safeToSpend: openingBalance + expectedIncome - requiredPayments - plannedSavings - cashBuffer, lowestProjectedBalance: lowest, shortfall: Math.max(0, cashBuffer - lowest) },
+    summary: { bankBalance, openingBalance, expectedIncome, receivedIncome, requiredPayments, optionalPayments, plannedSavings, cashBuffer, paymentPlanningMode: planningMode, monthlyExtraDebtBudget: Number(user.monthlyExtraDebtBudget), extraDebtRequested, extraDebtAllocated, priorityAllocations, minimumDueMissing, safeToSpend: openingBalance + expectedIncome - requiredPayments - plannedSavings - cashBuffer - heldForOthers, heldForOthers, expectedFromOthers, lowestProjectedBalance: lowest, shortfall: Math.max(0, cashBuffer - lowest) },
   }))
 }

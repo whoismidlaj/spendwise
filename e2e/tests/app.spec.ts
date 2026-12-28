@@ -212,7 +212,7 @@ test.describe('end-to-end money flows', () => {
     await page.getByRole('radio', { name: 'Lender schedule' }).click()
     await page.getByLabel('Loan or lender name').fill('E2E Loan')
     await page.getByLabel('Original principal').fill('3000')
-    const next = (months: number) => { const d = new Date(); d.setMonth(d.getMonth() + months); d.setDate(15); return d.toISOString().slice(0, 10) }
+    const next = (months: number) => { const d = new Date(); d.setDate(15); d.setMonth(d.getMonth() + months); return d.toISOString().slice(0, 10) }
     await page.getByLabel('Paste from a spreadsheet').fill([`${next(1)}, 1100, 1000, 100`, `${next(2)}, 1050, 950, 100`, `${next(3)}, 1160, 1050, 110`].join('\n'))
     await page.getByRole('button', { name: 'Replace rows with pasted schedule' }).click()
     await expect(page.getByText('Installments (3)')).toBeVisible()
@@ -227,6 +227,40 @@ test.describe('end-to-end money flows', () => {
     await page.getByRole('button', { name: 'Undo installment 1' }).click()
     await page.getByRole('button', { name: 'Mark unpaid', exact: true }).click()
     await expect(page.getByText('0 of 3 paid')).toBeVisible()
+  })
+
+  test('a loan someone else pays back stays out of the total and tracks their money', async ({ page }) => {
+    await login(page)
+    await page.goto('/accounts?section=loans')
+    await page.getByRole('button', { name: 'Add loan or debt' }).click()
+    const form = page.getByRole('dialog', { name: 'Add loan or debt' })
+    await form.getByLabel('Loan or lender name').fill('E2E Phone')
+    await form.getByLabel('Original principal').fill('3600')
+    await form.getByLabel('Regular EMI').fill('1200')
+    await form.getByLabel('Term (months)').fill('3')
+    await form.getByLabel('Someone else pays this back').check()
+    await form.getByLabel('Who pays you back?').fill('E2E Friend')
+    await form.getByRole('button', { name: 'Add loan or debt' }).click()
+    await expect(page.getByText('For E2E Friend')).toBeVisible()
+
+    await page.goto('/payments')
+    const group = page.getByRole('region', { name: 'For others' })
+    await expect(group.getByText('Waiting for E2E Friend · not in your total')).toBeVisible()
+    await expect(page.getByText(/₹1,200.00 more for others/)).toBeVisible()
+    await group.getByRole('button', { name: 'Record money received from E2E Friend for E2E Phone' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Money from E2E Friend' })
+    await sheet.getByLabel('Received into').selectOption({ label: 'Already in my balance' })
+    await sheet.getByRole('button', { name: 'Save money received' }).click()
+    await expect(group.getByText('E2E Friend has paid you · not in your total')).toBeVisible()
+
+    await page.goto('/income')
+    await expect(page.getByText('Loans and bills others pay back')).toBeVisible()
+    await page.getByRole('button', { name: /View money received for E2E Phone/ }).click()
+    await page.getByRole('button', { name: 'Undo ₹1,200.00 received' }).click()
+    await expect(page.getByRole('button', { name: /View money received for E2E Phone/ })).toHaveCount(0)
+    await page.goto('/dashboard')
+    await expect(page.getByText(/E2E Friend hasn.t paid you yet/)).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
   })
 
   test('money owed can be edited, partially received, completed and reopened', async ({ page }) => {

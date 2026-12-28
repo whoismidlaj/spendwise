@@ -41,3 +41,7 @@ The payment planning migration adds a per-user forecast mode and monthly extra p
 - `npm test` runs the integration tests (they use the database in `DATABASE_URL` with temporary users that are removed afterwards) and the pure unit tests in `tests/unit`.
 - `cd e2e && npm install && npx playwright test` runs the browser tests (navigation, money flows, restore, accessibility, 320px and desktop layouts). They start `npm run dev` on port 3100 unless `E2E_PORT` points at a running server; set `E2E_APP_DIR` to run a different checkout.
 - Set `SPENDWISE_FAKE_NOW=2026-10-07T10:00:00` (non-production only) to pin the server clock.
+
+## Payments covered by someone else
+
+`20261229060000_add_covered_payments` adds nullable cover fields to `Debt` and `PaymentPlan` and a new `Reimbursement` table. Existing records stay uncovered and unchanged. Backups move to version 3.3 and include cover settings and receipts; older backups still restore, but an older app version rejects a 3.3 backup.

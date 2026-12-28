@@ -6,7 +6,7 @@ import { ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronRight, Wallet } from 
 import { Button, Card, Sheet, SlidingTabs } from '@/components/ui'
 import { formatCurrency } from '@/lib/currency'
 
-type Summary = { bankBalance: number; openingBalance: number; expectedIncome: number; requiredPayments: number; optionalPayments: number; plannedSavings: number; cashBuffer: number; safeToSpend: number; lowestProjectedBalance: number }
+type Summary = { bankBalance: number; openingBalance: number; expectedIncome: number; requiredPayments: number; optionalPayments: number; plannedSavings: number; cashBuffer: number; safeToSpend: number; lowestProjectedBalance: number; heldForOthers: number; expectedFromOthers: number }
 
 export function DashboardHero({ period, updating, onPeriodChange, summary, required, overdueCount, paymentCount }: {
   period: 'month' | 'next'
@@ -26,6 +26,7 @@ export function DashboardHero({ period, updating, onPeriodChange, summary, requi
     ['Required payments', -required],
     ['Planned savings', -summary.plannedSavings],
     ['Safety buffer', -summary.cashBuffer],
+    ...(summary.heldForOthers ? [['Received for later payments', -summary.heldForOthers] as const] : []),
   ] as const
   return <section className="grid gap-4 lg:grid-cols-[1.35fr_.85fr]">
     <Card className="relative overflow-hidden border-0 bg-[linear-gradient(130deg,#123633,#105c55)] p-5 text-white shadow-[0_20px_52px_rgba(16,45,43,.16)] sm:p-7 dark:bg-[linear-gradient(130deg,#17302e,#174944)]">
@@ -46,6 +47,7 @@ export function DashboardHero({ period, updating, onPeriodChange, summary, requi
           <div className="flex items-center justify-between gap-3 py-3 text-sm"><dt className="font-semibold">{balanceLabel}</dt><dd className="text-base font-bold tabular-nums">{formatCurrency(summary.safeToSpend)}</dd></div>
         </dl>
         <p className="text-xs leading-5 text-gray-500">Savings are reserved in this plan but are not moved automatically. Optional commitments totaling {formatCurrency(summary.optionalPayments)} are not deducted here. Everyday spending is reflected when you update your account balance.</p>
+        {summary.expectedFromOthers > 0 && <p className="text-xs leading-5 text-gray-500">{formatCurrency(summary.expectedFromOthers)} that other people still owe you for loans and bills is not included.</p>}
         <p className="text-xs text-gray-500">Lowest projected balance after dated income and required payments: <strong className="text-gray-700">{formatCurrency(summary.lowestProjectedBalance)}</strong></p>
       </div>
     </Sheet>

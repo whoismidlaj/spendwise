@@ -28,7 +28,7 @@ export function LoanCard({
     <Card className="p-3.5 sm:p-4">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5">
         <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-1.5"><p className="truncate font-semibold">{debt.name}</p><Badge className="shrink-0 bg-primary/10 text-[10px] text-primary">{typeLabels[debt.type]}</Badge></div>
+          <div className="flex min-w-0 items-center gap-1.5"><p className="truncate font-semibold">{debt.name}</p><Badge className="shrink-0 bg-primary/10 text-[10px] text-primary">{typeLabels[debt.type]}</Badge>{debt.coveredBy && <Badge className="max-w-28 shrink-0 truncate bg-surface-offset text-[10px] text-gray-600">For {debt.coveredBy}</Badge>}</div>
           <p className="mt-1 truncate text-[11px] text-gray-500 sm:text-xs">
             {nextInstallment ? `Next ${new Date(nextInstallment.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${formatCurrency(nextInstallment.amount)}` : debt.deadline ? `Target ${new Date(debt.deadline).toLocaleDateString('en-IN')}` : 'No repayment date set'}
             {summary.scheduleSource === 'lender' ? ' · lender schedule' : ''}

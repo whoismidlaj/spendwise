@@ -148,6 +148,12 @@ Use `SlidingTabs` from `components/ui/SlidingTabs.tsx` for switchers, filters, a
 - Payments has the same saved plan as a `SlidingTabs` switcher (“Minimum due”, “Full dues”, “Min + extra”). Card rows show the plan's amount plus both minimum and full values, and recording a card payment lets the user choose minimum, full, or another amount. Once the minimum is paid, say so; do not report it as missing.
 - In priority mode, show the entered extra monthly budget and a short allocation list. Keep the control clear that this is a forecast, not a payment action.
 
+## Payments covered by someone else
+
+- Loans and recurring payments share the `CoverFields` form block (“Someone else pays this back”). Record money with the shared `ReceiptSheet` from Payments or Income.
+- Payments lists fully covered, uncounted items under “For others” with the full lender amount and who it is waiting for. Overdue ones stay under “Overdue”: the lender still expects the money from the user.
+- Always say whether a covered amount is in the user's total. Never show received money as income.
+
 ## Cards, lists, and status feedback
 
 - Use `Card` for summaries and meaningful grouped content, not every row.
