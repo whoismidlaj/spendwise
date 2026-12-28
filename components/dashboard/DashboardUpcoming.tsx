@@ -29,7 +29,7 @@ export function DashboardUpcoming({ items }: { items: PlanItem[] }) {
         <Link href="/payments" className="text-xs font-semibold text-primary">Payments</Link>
       </div>
       {upcoming.length ? <div className="space-y-2">{upcoming.map(item => {
-        const description = item.kind === 'INCOME' ? 'Expected income' : !item.isEssential ? 'Optional · not reserved' : item.reserves === 'MINIMUM' ? `Minimum due${item.plannedExtraAmount ? ' + priority payoff' : ''}` : item.plannedExtraAmount ? 'Required + priority payoff' : 'Required payment'
+        const description = item.kind === 'INCOME' ? 'Expected income' : !item.isEssential ? 'Optional · not reserved' : item.reserves === 'MINIMUM' ? `${item.reservedAmount - (item.plannedExtraAmount ?? 0) > 0 ? 'Minimum due' : 'Minimum paid'}${item.plannedExtraAmount ? ' + priority payoff' : ''}` : item.plannedExtraAmount ? 'Required + priority payoff' : 'Required payment'
         const plannedAmount = item.kind === 'INCOME' ? item.amount : item.reservedAmount
         return (
           <Card key={item.id} className="flex items-center gap-3 p-3.5 sm:p-4">

@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma, toJson } from '@/lib/prisma'
 import { now as currentTime } from '@/lib/clock'
-import { loadObligations, OVERDUE_LOOKBACK_MONTHS } from '@/lib/obligations'
+import { loadObligations, plannedPayment, OVERDUE_LOOKBACK_MONTHS } from '@/lib/obligations'
 
 // Monthly checklist: every obligation due in the month (paid or not) plus earlier unpaid ones as overdue.
 export async function GET(req: NextRequest) {
@@ -18,13 +18,19 @@ export async function GET(req: NextRequest) {
   const start = new Date(year, monthIndex, 1)
   const end = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999)
   const lookbackStart = new Date(year, monthIndex - OVERDUE_LOOKBACK_MONTHS, 1)
-  const all = await loadObligations(prisma, session.user.id, { from: lookbackStart, to: end, now })
+  const [all, user] = await Promise.all([
+    loadObligations(prisma, session.user.id, { from: lookbackStart, to: end, now }),
+    prisma.user.findUniqueOrThrow({ where: { id: session.user.id }, select: { paymentPlanningMode: true } }),
+  ])
   const items = all.filter(item => item.dueDate >= start || item.status === 'OVERDUE')
+    .map(item => ({ ...item, plannedAmount: plannedPayment(item, user.paymentPlanningMode) }))
   const summary = {
     total: items.reduce((sum, item) => sum + item.amount, 0),
-    paid: items.filter(item => item.status === 'PAID').reduce((sum, item) => sum + item.amount, 0),
+    // Includes part payments on card bills that are still open.
+    paid: items.reduce((sum, item) => sum + (item.status === 'PAID' ? item.amount : item.paidAmount ?? 0), 0),
     remaining: items.filter(item => item.status !== 'PAID').reduce((sum, item) => sum + item.amount, 0),
+    planned: items.filter(item => item.status !== 'PAID').reduce((sum, item) => sum + item.plannedAmount, 0),
     overdueCount: items.filter(item => item.status === 'OVERDUE').length,
   }
-  return NextResponse.json(toJson({ month: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, items, summary }))
+  return NextResponse.json(toJson({ month: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, paymentPlanningMode: user.paymentPlanningMode, items, summary }))
 }

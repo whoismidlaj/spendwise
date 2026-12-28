@@ -17,7 +17,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { NextRequest } = require('next/server')
 const { prisma } = require('../lib/prisma')
-const { buildObligations, loadObligations } = require('../lib/obligations')
+const { buildObligations, loadObligations, plannedPayment } = require('../lib/obligations')
 const planPay = require('../app/api/payment-plans/[id]/pay/route')
 const cardPay = require('../app/api/credit-cards/[id]/pay/route')
 const debtPay = require('../app/api/debts/[id]/pay/route')
@@ -65,6 +65,17 @@ test('card obligation reserves minimum due when an actual bill exists and moves 
   assert.equal(due.amount, 3000)
   assert.equal(due.reservedAmount, 300)
   assert.equal(due.reserves, 'MINIMUM')
+  assert.equal(plannedPayment(due, 'MINIMUMS_ONLY'), 300)
+  assert.equal(plannedPayment(due, 'PRIORITY_PAYOFF'), 300)
+  assert.equal(plannedPayment(due, 'FULL_CARD_DUES'), 3000)
+  // Paying just the minimum leaves the rest of the bill open without calling the minimum missing.
+  const partBill = { creditCardId: 'c1', dueDate: new Date(2026, 9, 20, 12), statementAmount: 3000, minimumDue: 300, paidAmount: 300, paidAt: null, payments: [{ id: 'cm', amount: 300, paidDate: new Date(2026, 9, 5), createdAt: new Date(2026, 9, 5), accountId: 'a' }] }
+  const [part] = buildObligations({ plans: [], debts: [], cards: [{ ...card, usedLimit: 4700, dueAmount: 2700, minimumDue: 0 }], cardBills: [partBill] }, range)
+  assert.deepEqual([part.amount, part.reservedAmount, part.reserves, part.paidAmount, part.paymentId], [2700, 0, 'MINIMUM', 300, 'cm'])
+  assert.deepEqual(part.actions, ['pay', 'unpay'])
+  // A minimum that was never entered falls back to the full due.
+  const [unknown] = buildObligations({ plans: [], debts: [], cards: [{ ...card, minimumDue: 0 }], cardBills: [] }, range)
+  assert.deepEqual([plannedPayment(unknown, 'MINIMUMS_ONLY'), unknown.reserves], [3000, 'FULL'])
   const paidBill = { creditCardId: 'c1', dueDate: new Date(2026, 9, 20, 12), statementAmount: 3000, paidAmount: 3000, paidAt: new Date(2026, 9, 5), payments: [{ id: 'cp', paidDate: new Date(2026, 9, 5), accountId: 'a' }] }
   const settled = buildObligations({ plans: [], debts: [], cards: [{ ...card, dueAmount: 0, minimumDue: 0, usedLimit: 2000, billDueDate: null }], cardBills: [paidBill] }, { ...range, to: new Date(2026, 10, 30) })
   assert.deepEqual(settled.map(item => [item.status, item.dueDate.getMonth()]), [['PAID', 9], ['UPCOMING', 10]])
@@ -85,6 +96,15 @@ test('Plan and Payments list the same unpaid obligations with the same amounts',
     const planned = plan.items.filter(item => item.kind === 'PAYMENT').map(item => [item.id, item.amount]).sort()
     const listed = checklist.items.filter(item => item.status !== 'PAID').map(item => [item.key, item.amount]).sort()
     assert.deepEqual(planned, listed)
+    // The saved plan drives both screens: 150 minimum for the card, or its full 1500.
+    const essential = list => list.items.filter(item => item.status !== 'PAID' && item.isRequired).reduce((sum, item) => sum + item.plannedAmount, 0)
+    assert.equal(essential(checklist), plan.summary.requiredPayments)
+    await prisma.user.update({ where: { id: userId }, data: { paymentPlanningMode: 'FULL_CARD_DUES' } })
+    const fullPlan = await json(await planRoute.GET(new NextRequest('http://localhost/api/plan?period=month')))
+    const fullList = await json(await obligationsRoute.GET(new NextRequest('http://localhost/api/obligations')))
+    assert.equal(essential(fullList), fullPlan.summary.requiredPayments)
+    assert.equal(essential(fullList) - essential(checklist), 1350)
+    assert.deepEqual(fullPlan.summary.minimumDueMissing, [])
     assert.ok(planned.length >= 4)
     // Required items reserve cash; the optional one is shown but not reserved.
     assert.equal(plan.summary.optionalPayments, 99)

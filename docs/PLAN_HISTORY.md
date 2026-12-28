@@ -277,3 +277,9 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for current visual rules, components, and
 - Added category persistence to the transaction ledger and financial backup/restore. The existing account reconciliation flow remains available for days when itemized logging is skipped.
 - Verification: local migration applied and Prisma client generated. TypeScript and phone/desktop checks passed for account balance changes, card usage changes, statement due preservation, and the visible credit-card payment option (8/8 focused checks across both passes).
 - Follow-up: added bank/cash and credit-card/pay-later payment methods. Card-linked expenses adjust current used limit and manual expected use but leave the issued statement due unchanged; edit/delete reverse the usage change.
+
+## 2026-12-29 — Payment plan applies to Payments
+
+- The saved payment plan previously changed only the Home forecast; Payments always listed and recorded full card dues. Payments now has a switcher for the same saved setting and shows each card's planned, minimum, and full amounts.
+- Card payments recorded from Payments, including the overdue review, accept the minimum, the full due, or another amount. Part payments count toward the month's paid total and can be undone.
+- A card whose minimum has been paid is now distinct from a card with no minimum entered, in Home, Payments, and Ask Spendwise. Full-dues mode no longer reports every card as missing its minimum.

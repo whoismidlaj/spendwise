@@ -86,10 +86,11 @@ export async function GET(req: NextRequest) {
     })
   }
   const planningMode = user.paymentPlanningMode
+  // Read before full-dues mode overwrites the reserve rule, or every card would look like it lacks a minimum.
+  const minimumDueMissing = items.filter(item => item.kind === 'PAYMENT' && item.sourceType === 'CARD' && item.status !== 'PAID' && item.reserves !== 'MINIMUM').map(item => item.name)
   if (planningMode === 'FULL_CARD_DUES') {
     for (const item of items) if (item.kind === 'PAYMENT' && item.sourceType === 'CARD') { item.reservedAmount = item.amount; item.reserves = 'FULL' }
   }
-  const minimumDueMissing = items.filter(item => item.kind === 'PAYMENT' && item.sourceType === 'CARD' && item.status !== 'PAID' && item.reserves !== 'MINIMUM').map(item => item.name)
   const priorityAllocations: { name: string; amount: number; priority: string; interestRate: number }[] = []
   let extraDebtRequested = planningMode === 'PRIORITY_PAYOFF' ? Number(user.monthlyExtraDebtBudget) : 0
   let extraDebtAllocated = 0

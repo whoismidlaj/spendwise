@@ -27,8 +27,17 @@ export type Obligation = {
   paidAmount?: number
   paymentAccountId?: string | null
   paymentId?: string
+  // Amount of the latest payment, which is what undo reverses; a card bill can take several.
+  paymentAmount?: number
   accountName?: string
   actions: Array<'pay' | 'unpay'>
+}
+
+export type PaymentPlanningMode = 'MINIMUMS_ONLY' | 'FULL_CARD_DUES' | 'PRIORITY_PAYOFF'
+
+// What the saved payment plan asks for now. Only card bills differ from their full amount.
+export function plannedPayment(item: Obligation, mode: string): number {
+  return item.sourceType === 'CARD' && item.status !== 'PAID' && mode !== 'FULL_CARD_DUES' ? item.reservedAmount : item.amount
 }
 
 export type ObligationInput = {
@@ -142,7 +151,7 @@ export function buildObligations(input: ObligationInput, range: { from: Date; to
       items.push({
         key: `CARD:${card.id}:${dateKey(date)}`, sourceType: 'CARD', sourceId: card.id, occurrenceId: dateKey(date), name: `${card.bank} ${card.name}`,
         category: card.type === 'PAYLATER' ? 'PAY_LATER' : 'CARD', dueDate: date, amount: MONEY(bill.statementAmount), reservedAmount: 0, reserves: 'NONE', isRequired: true,
-        status: 'PAID', paidAt: new Date(bill.paidAt), paidAmount: MONEY(bill.paidAmount), paymentAccountId: last?.accountId ?? undefined, paymentId: last?.id, actions: last ? ['unpay'] : [],
+        status: 'PAID', paidAt: new Date(bill.paidAt), paidAmount: MONEY(bill.paidAmount), paymentAccountId: last?.accountId ?? undefined, paymentId: last?.id, paymentAmount: last ? MONEY(last.amount) : undefined, actions: last ? ['unpay'] : [],
       })
     }
     if (!card.isActive) continue
@@ -156,11 +165,18 @@ export function buildObligations(input: ObligationInput, range: { from: Date; to
     // A cycle already settled moves the remaining usage to the next statement.
     for (let guard = 0; paidDates.has(dateKey(date)) && guard < 12; guard++) date = monthDate(date.getFullYear(), date.getMonth() + 1, card.dueDate)
     if (date > to) continue
+    const partial = bills.find((bill: any) => !bill.paidAt && Number(bill.paidAmount) > 0 && dateKey(new Date(bill.dueDate)) === dateKey(date))
+    const last = [...(partial?.payments || [])].sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+    const minimum = MONEY(card.minimumDue)
+    // Paying the minimum brings it to zero, which is different from a minimum that was never entered.
+    const minimumCovered = minimum === 0 && Number(partial?.minimumDue) > 0 && Number(partial.paidAmount) >= Number(partial.minimumDue)
+    const minimumKnown = actualDue > 0 && (minimum > 0 || minimumCovered)
     items.push({
       key: `CARD:${card.id}:${dateKey(date)}`, sourceType: 'CARD', sourceId: card.id, occurrenceId: dateKey(date), name: `${card.bank} ${card.name}`,
       category: card.type === 'PAYLATER' ? 'PAY_LATER' : 'CARD', dueDate: date, amount,
-      reservedAmount: actualDue > 0 ? MONEY(Number(card.minimumDue) || actualDue) : amount, reserves: actualDue > 0 && Number(card.minimumDue) > 0 ? 'MINIMUM' : 'FULL', isRequired: true,
-      status: status(date), actions: ['pay'],
+      reservedAmount: minimumKnown ? minimum : amount, reserves: minimumKnown ? 'MINIMUM' : 'FULL', isRequired: true,
+      status: status(date), paidAmount: partial ? MONEY(partial.paidAmount) : undefined, paymentAccountId: last?.accountId ?? undefined, paymentId: last?.id,
+      paymentAmount: last ? MONEY(last.amount) : undefined, actions: last ? ['pay', 'unpay'] : ['pay'],
     })
   }
   return items.sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime() || a.name.localeCompare(b.name))

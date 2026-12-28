@@ -145,6 +145,7 @@ Use `SlidingTabs` from `components/ui/SlidingTabs.tsx` for switchers, filters, a
 - Place the saved payment strategy near the monthly forecast, using the shared `Select`, `Input`, and `Button` controls.
 - Offer “Bare minimum due”, “Full card statement dues”, and “Minimums + priority payoff”. Clarify that non-card essential payments stay in every plan.
 - Show missing card minimums in a warning with a direct path to Cards. A missing value means the forecast uses the full estimated amount; never describe it as a zero minimum.
+- Payments has the same saved plan as a `SlidingTabs` switcher (“Minimum due”, “Full dues”, “Min + extra”). Card rows show the plan's amount plus both minimum and full values, and recording a card payment lets the user choose minimum, full, or another amount. Once the minimum is paid, say so; do not report it as missing.
 - In priority mode, show the entered extra monthly budget and a short allocation list. Keep the control clear that this is a forecast, not a payment action.
 
 ## Cards, lists, and status feedback
